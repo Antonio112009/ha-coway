@@ -99,7 +99,7 @@ async def test_coordinator_update_success(
     assert data is not None
     assert "ABC123" in data.purifiers
     assert data.purifiers["ABC123"].is_on is True
-    mock_coordinator_client.async_get_purifiers_data.assert_awaited_once()
+    mock_coordinator_client.devices.refresh.assert_awaited_once()
 
 
 async def test_coordinator_update_failure(
@@ -107,9 +107,7 @@ async def test_coordinator_update_failure(
     mock_coordinator_client: AsyncMock,
 ) -> None:
     """Test coordinator raises UpdateFailed on CowayError during data fetch."""
-    mock_coordinator_client.async_get_purifiers_data.side_effect = CowayError(
-        "API error"
-    )
+    mock_coordinator_client.devices.refresh.side_effect = CowayError("API error")
 
     entry = MockConfigEntry(domain=DOMAIN, data=MOCK_ENTRY_DATA)
     entry.add_to_hass(hass)
@@ -125,7 +123,7 @@ async def test_coordinator_update_transport_error_is_update_failed(
     mock_coordinator_client: AsyncMock,
 ) -> None:
     """A network failure wrapped by pycoway raises UpdateFailed, not reauth."""
-    mock_coordinator_client.async_get_purifiers_data.side_effect = CowayConnectionError(
+    mock_coordinator_client.devices.refresh.side_effect = CowayConnectionError(
         "Connection refused"
     )
 
@@ -143,9 +141,7 @@ async def test_coordinator_update_auth_error_triggers_reauth(
     mock_coordinator_client: AsyncMock,
 ) -> None:
     """An AuthError during data fetch raises ConfigEntryAuthFailed (reauth)."""
-    mock_coordinator_client.async_get_purifiers_data.side_effect = AuthError(
-        "Token invalid"
-    )
+    mock_coordinator_client.devices.refresh.side_effect = AuthError("Token invalid")
 
     entry = MockConfigEntry(domain=DOMAIN, data=MOCK_ENTRY_DATA)
     entry.add_to_hass(hass)
@@ -161,7 +157,7 @@ async def test_coordinator_update_password_expired_triggers_reauth(
     mock_coordinator_client: AsyncMock,
 ) -> None:
     """A PasswordExpired during data fetch raises ConfigEntryAuthFailed."""
-    mock_coordinator_client.async_get_purifiers_data.side_effect = PasswordExpired(
+    mock_coordinator_client.devices.refresh.side_effect = PasswordExpired(
         "Password expired"
     )
 
@@ -250,7 +246,7 @@ async def test_command_is_serialized_with_polling(
     async def command():
         events.append("command ran")
 
-    mock_coordinator_client.async_get_purifiers_data.side_effect = slow_poll
+    mock_coordinator_client.devices.refresh.side_effect = slow_poll
 
     poll_task = asyncio.ensure_future(coordinator._async_update_data())
     await asyncio.sleep(0)  # let the poll grab the lock
@@ -278,7 +274,7 @@ async def test_rate_limit_defers_refresh(
     entry = MockConfigEntry(domain=DOMAIN, data=MOCK_ENTRY_DATA)
     entry.add_to_hass(hass)
     coordinator = CowayDataUpdateCoordinator(hass, entry)
-    mock_coordinator_client.async_get_purifiers_data.side_effect = RateLimited(
+    mock_coordinator_client.devices.refresh.side_effect = RateLimited(
         "slow down", retry_after=delay
     )
     with pytest.raises(UpdateFailed) as err:

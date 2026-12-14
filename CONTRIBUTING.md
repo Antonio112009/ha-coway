@@ -13,6 +13,15 @@ Keep device protocol changes in pycoway. Test with anonymized fixtures and
 include the model, Home Assistant version and any remaining hardware checks.
 Never attach raw account data or login URLs.
 
+## Working with pycoway 4
+
+The coordinator uses `await client.devices.refresh()` once per polling cycle.
+Use `self._device` in entities to bind commands to the latest state of that
+purifier. This reuses the coordinator snapshot without a second discovery call.
+Send commands through `_async_send_command` to preserve serialization, translated
+errors and delayed refreshes. Pass typed values such as `set_speed(2)` and
+`set_button_lock(True)`. The library handles wire encoding and model checks.
+
 ## Release checklist
 
 - Publish the tested pycoway release first. Update its exact version in

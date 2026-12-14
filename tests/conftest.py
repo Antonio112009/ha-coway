@@ -2,12 +2,18 @@
 
 from __future__ import annotations
 
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, create_autospec, patch
 
 import pytest
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import HomeAssistant
-from pycoway import CowayPurifier, DeviceAttributes, PurifierData
+from pycoway import (
+    CowayPurifier,
+    DeviceAttributes,
+    DeviceCollection,
+    PurifierData,
+    PurifierDevice,
+)
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.ha_coway.const import CONF_SKIP_PASSWORD_CHANGE, DOMAIN
@@ -92,6 +98,17 @@ def mock_purifier_data() -> PurifierData:
     return make_purifier_data(make_purifier(auto_mode=True))
 
 
+def _client_for_data(data: PurifierData) -> AsyncMock:
+    """Mock the synchronous device binding separately from asynchronous I/O."""
+    client = AsyncMock()
+    client.devices = create_autospec(DeviceCollection, instance=True)
+    client.devices.for_state.return_value = create_autospec(
+        PurifierDevice, instance=True
+    )
+    client.devices.refresh.return_value = data
+    return client
+
+
 async def setup_coway_integration(
     hass: HomeAssistant,
     purifier_data: PurifierData | None = None,
@@ -106,11 +123,7 @@ async def setup_coway_integration(
     with patch(
         "custom_components.ha_coway.coordinator.CowayClient",
     ) as mock_client_class:
-        mock_client = AsyncMock()
-        mock_client.login = AsyncMock()
-        mock_client.async_get_purifiers_data = AsyncMock(
-            return_value=purifier_data,
-        )
+        mock_client = _client_for_data(purifier_data)
         mock_client_class.return_value = mock_client
 
         await hass.config_entries.async_setup(entry.entry_id)
@@ -139,11 +152,7 @@ def mock_coordinator_client():
     with patch(
         "custom_components.ha_coway.coordinator.CowayClient",
     ) as mock_client_class:
-        mock_client = AsyncMock()
-        mock_client.login = AsyncMock()
-        mock_client.async_get_purifiers_data = AsyncMock(
-            return_value=mock_purifier_data()
-        )
+        mock_client = _client_for_data(mock_purifier_data())
         mock_client_class.return_value = mock_client
         yield mock_client
 

@@ -46,7 +46,9 @@ async def test_fan_turn_on_api_error_does_not_change_state(
     """A CowayError on turn_on must not flip is_on optimistically."""
     data = make_purifier_data(make_purifier(is_on=False))
     _, mock_client = await setup_coway_integration(hass, data)
-    mock_client.async_set_power.side_effect = CowayError("boom")
+    mock_client.devices.for_state.return_value.set_power.side_effect = CowayError(
+        "boom"
+    )
 
     with pytest.raises(HomeAssistantError):
         await hass.services.async_call(
@@ -67,7 +69,9 @@ async def test_fan_turn_off_api_error_does_not_change_state(
     """A CowayError on turn_off must not flip is_on optimistically."""
     data = make_purifier_data(make_purifier(is_on=True))
     _, mock_client = await setup_coway_integration(hass, data)
-    mock_client.async_set_power.side_effect = CowayError("boom")
+    mock_client.devices.for_state.return_value.set_power.side_effect = CowayError(
+        "boom"
+    )
 
     with pytest.raises(HomeAssistantError):
         await hass.services.async_call(
@@ -85,10 +89,12 @@ async def test_fan_turn_off_api_error_does_not_change_state(
 async def test_fan_set_speed_api_error_does_not_change_state(
     hass: HomeAssistant, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """A CowayError on set_fan_speed must not change percentage optimistically."""
+    """A CowayError on set_speed must not change percentage optimistically."""
     data = make_purifier_data(make_purifier(is_on=True, fan_speed=1))
     _, mock_client = await setup_coway_integration(hass, data)
-    mock_client.async_set_fan_speed.side_effect = CowayError("boom")
+    mock_client.devices.for_state.return_value.set_speed.side_effect = CowayError(
+        "boom"
+    )
 
     with pytest.raises(HomeAssistantError):
         await hass.services.async_call(
@@ -110,7 +116,9 @@ async def test_switch_turn_on_api_error_does_not_change_state(
     """A CowayError on switch turn_on must not flip the optimistic state."""
     data = make_purifier_data(make_purifier(light_on=False))
     _, mock_client = await setup_coway_integration(hass, data)
-    mock_client.async_set_light.side_effect = CowayError("boom")
+    mock_client.devices.for_state.return_value.set_light.side_effect = CowayError(
+        "boom"
+    )
 
     with pytest.raises(HomeAssistantError):
         await hass.services.async_call(
@@ -131,7 +139,9 @@ async def test_select_option_api_error_does_not_change_state(
     """A CowayError on select must not change current_option optimistically."""
     data = make_purifier_data(make_purifier(timer=0))
     _, mock_client = await setup_coway_integration(hass, data)
-    mock_client.async_set_timer.side_effect = CowayError("boom")
+    mock_client.devices.for_state.return_value.set_timer.side_effect = CowayError(
+        "boom"
+    )
 
     with pytest.raises(HomeAssistantError):
         await hass.services.async_call(
@@ -161,14 +171,14 @@ async def test_fan_concurrent_commands_are_serialized(hass: HomeAssistant) -> No
     # Block the first API call until we release it.
     entered = asyncio.Event()
     release = asyncio.Event()
-    speeds: list[str] = []
+    speeds: list[int] = []
 
-    async def slow_set_fan_speed(attr, *, speed: str) -> None:
+    async def slow_set_speed(speed: int) -> None:
         speeds.append(speed)
         entered.set()
         await release.wait()
 
-    mock_client.async_set_fan_speed.side_effect = slow_set_fan_speed
+    mock_client.devices.for_state.return_value.set_speed.side_effect = slow_set_speed
 
     def set_percentage(percentage: int) -> asyncio.Task[None]:
         return hass.async_create_task(
@@ -188,13 +198,13 @@ async def test_fan_concurrent_commands_are_serialized(hass: HomeAssistant) -> No
     # the first one rather than reach the API.
     for _ in range(10):
         await asyncio.sleep(0)
-    assert speeds == ["3"]
+    assert speeds == [3]
     assert not second.done()
 
     release.set()
     await first
     await second
-    assert speeds == ["3", "1"]  # ran after the first, in order
+    assert speeds == [3, 1]  # ran after the first, in order
 
 
 # ── Availability: missing device in coordinator data ──────────────────
@@ -209,7 +219,7 @@ async def test_entity_unavailable_when_device_disappears(
     entry, mock_client = await setup_coway_integration(hass, data)
 
     # Coordinator now reports no purifiers (device disappeared upstream).
-    mock_client.async_get_purifiers_data.return_value = make_purifier_data(
+    mock_client.devices.refresh.return_value = make_purifier_data(
         make_purifier(device_id="OTHER_DEVICE")
     )
     await entry.runtime_data.async_refresh()
@@ -249,7 +259,7 @@ async def test_v1_fan_unique_id_is_migrated(hass: HomeAssistant) -> None:
     ) as mock_client_class:
         mock_client = AsyncMock()
         mock_client.login = AsyncMock()
-        mock_client.async_get_purifiers_data = AsyncMock(return_value=data)
+        mock_client.devices.refresh = AsyncMock(return_value=data)
         mock_client_class.return_value = mock_client
         await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()

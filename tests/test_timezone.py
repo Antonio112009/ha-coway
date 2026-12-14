@@ -23,7 +23,7 @@ async def test_coordinator_passes_ha_timezone(hass: HomeAssistant) -> None:
     entry = MockConfigEntry(domain=DOMAIN, data=MOCK_ENTRY_DATA)
     entry.add_to_hass(hass)
     with patch("custom_components.ha_coway.coordinator.CowayClient") as client_class:
-        client_class.return_value.async_get_purifiers_data = AsyncMock(
+        client_class.return_value.devices.refresh = AsyncMock(
             return_value=mock_purifier_data()
         )
         await hass.config_entries.async_setup(entry.entry_id)

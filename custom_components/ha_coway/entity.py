@@ -12,7 +12,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
-from pycoway import CowayError, CowayPurifier
+from pycoway import CowayError, CowayPurifier, PurifierDevice
 
 from .const import COMMAND_REFRESH_DELAY, DOMAIN
 from .coordinator import CowayConfigEntry, CowayDataUpdateCoordinator
@@ -70,6 +70,11 @@ class CowayEntity(CoordinatorEntity[CowayDataUpdateCoordinator]):
         return purifier
 
     @property
+    def _device(self) -> PurifierDevice:
+        """Target the latest snapshot without rediscovering the account."""
+        return self.coordinator.client.devices.for_state(self.purifier)
+
+    @property
     def available(self) -> bool:
         """Return True when the purifier is connected to Coway servers."""
         if self._device_id not in self.coordinator.data.purifiers:
@@ -86,7 +91,7 @@ class CowayEntity(CoordinatorEntity[CowayDataUpdateCoordinator]):
         """
         try:
             await self.coordinator.async_run_command(command)
-        except CowayError as err:
+        except (CowayError, ValueError) as err:
             _LOGGER.error("Failed to %s for %s: %s", action, self.entity_id, err)
             self._schedule_refresh()
             raise HomeAssistantError(

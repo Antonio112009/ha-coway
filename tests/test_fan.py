@@ -250,7 +250,7 @@ async def test_250s_hidden_speeds_show_zero_percent(
 
 
 async def test_turn_on_calls_api(hass: HomeAssistant) -> None:
-    """Turning on calls async_set_power with is_on=True."""
+    """Turning on calls set_power with enabled=True."""
     data = make_purifier_data(make_purifier(is_on=False))
     entry, mock_client = await setup_coway_integration(hass, data)
 
@@ -261,13 +261,11 @@ async def test_turn_on_calls_api(hass: HomeAssistant) -> None:
         blocking=True,
     )
 
-    mock_client.async_set_power.assert_awaited_once()
-    call_kwargs = mock_client.async_set_power.call_args
-    assert call_kwargs.kwargs["is_on"] is True
+    mock_client.devices.for_state.return_value.set_power.assert_awaited_once_with(True)
 
 
 async def test_turn_off_calls_api(hass: HomeAssistant) -> None:
-    """Turning off calls async_set_power with is_on=False."""
+    """Turning off calls set_power with enabled=False."""
     data = make_purifier_data(make_purifier(is_on=True))
     entry, mock_client = await setup_coway_integration(hass, data)
 
@@ -278,9 +276,7 @@ async def test_turn_off_calls_api(hass: HomeAssistant) -> None:
         blocking=True,
     )
 
-    mock_client.async_set_power.assert_awaited_once()
-    call_kwargs = mock_client.async_set_power.call_args
-    assert call_kwargs.kwargs["is_on"] is False
+    mock_client.devices.for_state.return_value.set_power.assert_awaited_once_with(False)
 
 
 async def test_turn_off_optimistic_state(hass: HomeAssistant) -> None:
@@ -314,9 +310,7 @@ async def test_set_percentage_calls_api(hass: HomeAssistant) -> None:
         blocking=True,
     )
 
-    mock_client.async_set_fan_speed.assert_awaited_once()
-    call_kwargs = mock_client.async_set_fan_speed.call_args
-    assert call_kwargs.kwargs["speed"] == "3"
+    mock_client.devices.for_state.return_value.set_speed.assert_awaited_once_with(3)
 
 
 async def test_set_percentage_zero_turns_off(hass: HomeAssistant) -> None:
@@ -331,9 +325,7 @@ async def test_set_percentage_zero_turns_off(hass: HomeAssistant) -> None:
         blocking=True,
     )
 
-    mock_client.async_set_power.assert_awaited_once()
-    call_kwargs = mock_client.async_set_power.call_args
-    assert call_kwargs.kwargs["is_on"] is False
+    mock_client.devices.for_state.return_value.set_power.assert_awaited_once_with(False)
 
 
 async def test_set_percentage_clears_mode_flags(hass: HomeAssistant) -> None:
@@ -359,7 +351,7 @@ async def test_set_percentage_clears_mode_flags(hass: HomeAssistant) -> None:
 
 
 async def test_set_preset_auto_calls_api(hass: HomeAssistant) -> None:
-    """Setting preset 'auto' calls async_set_auto_mode."""
+    """Setting preset 'auto' calls set_mode("auto")."""
     data = make_purifier_data(make_purifier(is_on=True))
     entry, mock_client = await setup_coway_integration(hass, data)
 
@@ -370,11 +362,11 @@ async def test_set_preset_auto_calls_api(hass: HomeAssistant) -> None:
         blocking=True,
     )
 
-    mock_client.async_set_auto_mode.assert_awaited_once()
+    mock_client.devices.for_state.return_value.set_mode.assert_awaited_once_with("auto")
 
 
 async def test_set_preset_eco_calls_api(hass: HomeAssistant) -> None:
-    """Setting preset 'eco' calls async_set_eco_mode (AP-1512HHS)."""
+    """Setting preset 'eco' calls set_mode("eco") (AP-1512HHS)."""
     data = make_purifier_data(make_purifier(model_code="AP-1512HHS", is_on=True))
     entry, mock_client = await setup_coway_integration(hass, data)
 
@@ -385,11 +377,11 @@ async def test_set_preset_eco_calls_api(hass: HomeAssistant) -> None:
         blocking=True,
     )
 
-    mock_client.async_set_eco_mode.assert_awaited_once()
+    mock_client.devices.for_state.return_value.set_mode.assert_awaited_once_with("eco")
 
 
 async def test_set_preset_auto_eco_calls_eco_api(hass: HomeAssistant) -> None:
-    """Setting preset 'auto_eco' calls async_set_eco_mode (same API as eco)."""
+    """Setting preset 'auto_eco' calls set_mode("eco") (same API as eco)."""
     data = make_purifier_data(
         make_purifier(
             model="Airmega 400S",
@@ -408,11 +400,11 @@ async def test_set_preset_auto_eco_calls_eco_api(hass: HomeAssistant) -> None:
         blocking=True,
     )
 
-    mock_client.async_set_eco_mode.assert_awaited_once()
+    mock_client.devices.for_state.return_value.set_mode.assert_awaited_once_with("eco")
 
 
 async def test_set_preset_night_calls_api(hass: HomeAssistant) -> None:
-    """Setting preset 'night' calls async_set_night_mode."""
+    """Setting preset 'night' calls set_mode("night")."""
     data = make_purifier_data(
         make_purifier(
             model="Airmega 400S",
@@ -430,11 +422,13 @@ async def test_set_preset_night_calls_api(hass: HomeAssistant) -> None:
         blocking=True,
     )
 
-    mock_client.async_set_night_mode.assert_awaited_once()
+    mock_client.devices.for_state.return_value.set_mode.assert_awaited_once_with(
+        "night"
+    )
 
 
 async def test_set_preset_rapid_calls_api(hass: HomeAssistant) -> None:
-    """Setting preset 'rapid' calls async_set_rapid_mode (250S)."""
+    """Setting preset 'rapid' calls set_mode("rapid") (250S)."""
     data = make_purifier_data(
         make_purifier(
             model="Airmega 250S",
@@ -452,7 +446,9 @@ async def test_set_preset_rapid_calls_api(hass: HomeAssistant) -> None:
         blocking=True,
     )
 
-    mock_client.async_set_rapid_mode.assert_awaited_once()
+    mock_client.devices.for_state.return_value.set_mode.assert_awaited_once_with(
+        "rapid"
+    )
 
 
 async def test_set_preset_auto_optimistic_state(hass: HomeAssistant) -> None:
@@ -536,8 +532,8 @@ async def test_turn_on_with_preset_powers_on_then_sets_preset(
         blocking=True,
     )
 
-    assert mock_client.async_set_power.call_args.kwargs["is_on"] is True
-    mock_client.async_set_auto_mode.assert_awaited_once()
+    mock_client.devices.for_state.return_value.set_power.assert_awaited_once_with(True)
+    mock_client.devices.for_state.return_value.set_mode.assert_awaited_once_with("auto")
     state = hass.states.get(ENTITY_ID)
     assert state.state == "on"
     assert state.attributes["preset_mode"] == "auto"
@@ -557,8 +553,8 @@ async def test_turn_on_with_percentage_powers_on_then_sets_speed(
         blocking=True,
     )
 
-    assert mock_client.async_set_power.call_args.kwargs["is_on"] is True
-    assert mock_client.async_set_fan_speed.call_args.kwargs["speed"] == "3"
+    mock_client.devices.for_state.return_value.set_power.assert_awaited_once_with(True)
+    mock_client.devices.for_state.return_value.set_speed.assert_awaited_once_with(3)
     assert hass.states.get(ENTITY_ID).attributes["percentage"] == 100
 
 
@@ -574,8 +570,8 @@ async def test_set_percentage_while_off_powers_on_first(hass: HomeAssistant) -> 
         blocking=True,
     )
 
-    assert mock_client.async_set_power.call_args.kwargs["is_on"] is True
-    assert mock_client.async_set_fan_speed.call_args.kwargs["speed"] == "1"
+    mock_client.devices.for_state.return_value.set_power.assert_awaited_once_with(True)
+    mock_client.devices.for_state.return_value.set_speed.assert_awaited_once_with(1)
     assert hass.states.get(ENTITY_ID).state == "on"
 
 
@@ -591,8 +587,8 @@ async def test_set_preset_while_off_powers_on_first(hass: HomeAssistant) -> None
         blocking=True,
     )
 
-    assert mock_client.async_set_power.call_args.kwargs["is_on"] is True
-    mock_client.async_set_eco_mode.assert_awaited_once()
+    mock_client.devices.for_state.return_value.set_power.assert_awaited_once_with(True)
+    mock_client.devices.for_state.return_value.set_mode.assert_awaited_once_with("eco")
     state = hass.states.get(ENTITY_ID)
     assert state.state == "on"
     assert state.attributes["preset_mode"] == "eco"
@@ -606,7 +602,9 @@ async def test_chained_command_failure_after_power_on(hass: HomeAssistant) -> No
     """
     data = make_purifier_data(make_purifier(is_on=False))
     entry, mock_client = await setup_coway_integration(hass, data)
-    mock_client.async_set_fan_speed.side_effect = CowayError("boom")
+    mock_client.devices.for_state.return_value.set_speed.side_effect = CowayError(
+        "boom"
+    )
 
     with pytest.raises(HomeAssistantError):
         await hass.services.async_call(
@@ -616,8 +614,8 @@ async def test_chained_command_failure_after_power_on(hass: HomeAssistant) -> No
             blocking=True,
         )
 
-    assert mock_client.async_set_power.call_args.kwargs["is_on"] is True
-    refreshes = mock_client.async_get_purifiers_data.await_count
+    mock_client.devices.for_state.return_value.set_power.assert_awaited_once_with(True)
+    refreshes = mock_client.devices.refresh.await_count
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=10))
     await hass.async_block_till_done()
-    assert mock_client.async_get_purifiers_data.await_count > refreshes
+    assert mock_client.devices.refresh.await_count > refreshes

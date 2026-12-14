@@ -11,7 +11,7 @@ from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
-from pycoway import CowayPurifier, DeviceAttributes
+from pycoway import CowayPurifier, PurifierDevice
 
 from .const import DOMAIN
 from .coordinator import CowayConfigEntry, CowayDataUpdateCoordinator
@@ -32,17 +32,17 @@ PARALLEL_UPDATES = 1  # Serialize cloud control commands
 TIMER_OPTIONS = ["off", "60", "120", "240", "480"]
 SENSITIVITY_OPTIONS = ["sensitive", "moderate", "insensitive"]
 PRE_FILTER_FREQUENCY_OPTIONS = ["2", "3", "4"]
-_TIMER_TO_API: dict[str, Literal["0", "60", "120", "240", "480"]] = {
-    "off": "0",
-    "60": "60",
-    "120": "120",
-    "240": "240",
-    "480": "480",
+_TIMER_TO_API: dict[str, Literal[0, 60, 120, 240, 480]] = {
+    "off": 0,
+    "60": 60,
+    "120": 120,
+    "240": 240,
+    "480": 480,
 }
-_SENSITIVITY_TO_API: dict[str, Literal["1", "2", "3"]] = {
-    "sensitive": "1",
-    "moderate": "2",
-    "insensitive": "3",
+_SENSITIVITY_TO_API: dict[str, Literal[1, 2, 3]] = {
+    "sensitive": 1,
+    "moderate": 2,
+    "insensitive": 3,
 }
 _API_TO_SENSITIVITY = {1: "sensitive", 2: "moderate", 3: "insensitive"}
 _PRE_FILTER_FREQUENCY_TO_API: dict[str, Literal[2, 3, 4]] = {"2": 2, "3": 3, "4": 4}
@@ -53,9 +53,7 @@ class CowaySelectEntityDescription(SelectEntityDescription):
     """Describe a Coway select entity."""
 
     current_fn: Callable[[CowayPurifier], str | None]
-    select_fn: Callable[
-        [CowayDataUpdateCoordinator, DeviceAttributes, str], Awaitable[None]
-    ]
+    select_fn: Callable[[PurifierDevice, str], Awaitable[None]]
 
 
 TIMER_DESCRIPTION = CowaySelectEntityDescription(
@@ -65,7 +63,7 @@ TIMER_DESCRIPTION = CowaySelectEntityDescription(
     current_fn=lambda p: (
         ("off" if p.timer == 0 else str(p.timer)) if p.timer is not None else None
     ),
-    select_fn=lambda c, a, v: c.client.async_set_timer(a, time=_TIMER_TO_API[v]),
+    select_fn=lambda device, v: device.set_timer(_TIMER_TO_API[v]),
 )
 
 SENSITIVITY_DESCRIPTION = CowaySelectEntityDescription(
@@ -78,9 +76,7 @@ SENSITIVITY_DESCRIPTION = CowaySelectEntityDescription(
         if p.smart_mode_sensitivity is not None
         else None
     ),
-    select_fn=lambda c, a, v: c.client.async_set_smart_mode_sensitivity(
-        a, sensitivity=_SENSITIVITY_TO_API[v]
-    ),
+    select_fn=lambda device, v: device.set_sensitivity(_SENSITIVITY_TO_API[v]),
 )
 
 PRE_FILTER_FREQUENCY_DESCRIPTION = CowaySelectEntityDescription(
@@ -93,8 +89,8 @@ PRE_FILTER_FREQUENCY_DESCRIPTION = CowaySelectEntityDescription(
         if p.pre_filter_change_frequency is not None
         else None
     ),
-    select_fn=lambda c, a, v: c.client.async_change_prefilter_setting(
-        a, _PRE_FILTER_FREQUENCY_TO_API[v]
+    select_fn=lambda device, v: device.set_prefilter_cycle(
+        _PRE_FILTER_FREQUENCY_TO_API[v]
     ),
 )
 
@@ -126,9 +122,7 @@ def _get_select_descriptions(
                     if p.light_mode is not None
                     else None
                 ),
-                select_fn=lambda c, a, v: c.client.async_set_light_mode(
-                    a, light_mode=LIGHT_MODE_TO_API[v]
-                ),
+                select_fn=lambda device, v: device.set_light_mode(LIGHT_MODE_TO_API[v]),
             )
         )
 
@@ -214,9 +208,7 @@ class CowaySelect(CowayEntity, SelectEntity):
         """Change the selected option."""
         await self._async_send_command(
             f"set {self.entity_description.key}",
-            self.entity_description.select_fn(
-                self.coordinator, self.purifier.device_attr, option
-            ),
+            self.entity_description.select_fn(self._device, option),
         )
         self._optimistic_value = option
         self.async_write_ha_state()

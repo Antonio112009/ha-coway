@@ -214,7 +214,7 @@ async def test_select_option_calls_api(hass: HomeAssistant) -> None:
         blocking=True,
     )
 
-    mock_client.async_set_timer.assert_awaited_once()
+    mock_client.devices.for_state.return_value.set_timer.assert_awaited_once_with(120)
 
 
 async def test_select_optimistic_value(hass: HomeAssistant) -> None:
@@ -246,5 +246,5 @@ async def test_pre_filter_frequency_sends_int(hass: HomeAssistant) -> None:
         blocking=True,
     )
 
-    mock_client.async_change_prefilter_setting.assert_awaited_once()
-    assert mock_client.async_change_prefilter_setting.call_args.args[1] == 4
+    device = mock_client.devices.for_state.return_value
+    device.set_prefilter_cycle.assert_awaited_once_with(4)

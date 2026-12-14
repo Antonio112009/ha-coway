@@ -239,7 +239,7 @@ async def test_registered_sensor_survives_transient_none(
         "custom_components.ha_coway.coordinator.CowayClient",
     ) as mock_client_class:
         mock_client = AsyncMock()
-        mock_client.async_get_purifiers_data = AsyncMock(return_value=data)
+        mock_client.devices.refresh = AsyncMock(return_value=data)
         mock_client_class.return_value = mock_client
         await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()

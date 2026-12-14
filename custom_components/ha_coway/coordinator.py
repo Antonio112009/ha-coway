@@ -109,4 +109,4 @@ class CowayDataUpdateCoordinator(DataUpdateCoordinator[PurifierData]):
         """Fetch the latest purifier data."""
         with _translate_coway_errors("Error fetching purifier data"):
             async with self._client_lock:
-                return await self.client.async_get_purifiers_data()
+                return await self.client.devices.refresh()

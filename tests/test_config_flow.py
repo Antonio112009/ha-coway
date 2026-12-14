@@ -198,7 +198,7 @@ async def test_options_flow(
     mock_coordinator_client: AsyncMock,
 ) -> None:
     """Test the options flow for polling interval."""
-    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    from pytest_homeassistant.common import MockConfigEntry
 
     entry = MockConfigEntry(
         domain=DOMAIN,
@@ -231,7 +231,7 @@ async def test_reauth_flow_success(
     mock_coway_client: AsyncMock,
 ) -> None:
     """Reauth flow updates the password and aborts with reauth_successful."""
-    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    from pytest_homeassistant.common import MockConfigEntry
 
     entry = MockConfigEntry(
         domain=DOMAIN,
@@ -260,7 +260,7 @@ async def test_reauth_flow_invalid_auth(
     mock_coway_client: AsyncMock,
 ) -> None:
     """Reauth flow surfaces invalid_auth on bad credentials and allows retry."""
-    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    from pytest_homeassistant.common import MockConfigEntry
 
     entry = MockConfigEntry(
         domain=DOMAIN,
@@ -296,7 +296,7 @@ async def test_reconfigure_flow_updates_credentials(
     mock_coordinator_client: AsyncMock,
 ) -> None:
     """Reconfigure with the same account updates the stored credentials."""
-    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    from pytest_homeassistant.common import MockConfigEntry
 
     entry = MockConfigEntry(
         domain=DOMAIN,
@@ -335,7 +335,7 @@ async def test_reconfigure_flow_moves_to_another_account(
     mock_coordinator_client: AsyncMock,
 ) -> None:
     """A different username moves the entry to that account."""
-    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    from pytest_homeassistant.common import MockConfigEntry
 
     entry = MockConfigEntry(
         domain=DOMAIN,
@@ -369,7 +369,7 @@ async def test_reconfigure_flow_rejects_configured_account(
     mock_coway_client: AsyncMock,
 ) -> None:
     """Moving to an account that already has an entry aborts."""
-    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    from pytest_homeassistant.common import MockConfigEntry
 
     entry = MockConfigEntry(
         domain=DOMAIN,
@@ -400,7 +400,7 @@ async def test_reconfigure_flow_invalid_auth(
     mock_coway_client: AsyncMock,
 ) -> None:
     """Bad credentials keep the reconfigure form open with an error."""
-    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    from pytest_homeassistant.common import MockConfigEntry
 
     entry = MockConfigEntry(
         domain=DOMAIN,

@@ -16,7 +16,7 @@ from .coordinator import CowayConfigEntry, CowayDataUpdateCoordinator
 _LOGGER = logging.getLogger(__name__)
 
 
-async def async_setup_entry(hass: HomeAssistant, entry: CowayConfigEntry) -> bool:
+async def async_setup_entry(hass: HomeAssistant, entry: CowayConfigEntry) -> None:
     """Set up Coway from a config entry."""
     coordinator = CowayDataUpdateCoordinator(hass, entry)
     await coordinator.async_config_entry_first_refresh()
@@ -28,7 +28,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: CowayConfigEntry) -> boo
             lambda: _async_update_firmware_versions(hass, entry)
         )
     )
-    return True
 
 
 @callback
@@ -52,9 +51,9 @@ def _async_update_firmware_versions(
             dev_reg.async_update_device(device.id, sw_version=purifier.mcu_version)
 
 
-async def async_unload_entry(hass: HomeAssistant, entry: CowayConfigEntry) -> bool:
+async def async_unload_entry(hass: HomeAssistant, entry: CowayConfigEntry) -> None:
     """Unload a config entry."""
-    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    await hass.config_entries.async_unload_platforms_or_raise(entry, PLATFORMS)
 
 
 async def async_remove_config_entry_device(
@@ -69,14 +68,16 @@ async def async_remove_config_entry_device(
     """
     if entry.state is not ConfigEntryState.LOADED:
         return False
-    purifiers = entry.runtime_data.data.purifiers
+    snapshot = entry.runtime_data.data
+    # A failed poll is not evidence that the account unpaired this device.
+    current_ids = set(snapshot.purifiers).union(snapshot.failed_device_ids)
     return not any(
-        domain == DOMAIN and device_id in purifiers
+        domain == DOMAIN and device_id in current_ids
         for domain, device_id in device_entry.identifiers
     )
 
 
-async def async_migrate_entry(hass: HomeAssistant, entry: CowayConfigEntry) -> bool:
+async def async_migrate_entry(hass: HomeAssistant, entry: CowayConfigEntry) -> None:
     """Migrate old config entries.
 
     v1 -> v2: fan entity unique_ids changed from ``<device_id>`` to
@@ -99,5 +100,3 @@ async def async_migrate_entry(hass: HomeAssistant, entry: CowayConfigEntry) -> b
         await er.async_migrate_entries(hass, entry.entry_id, _migrate_unique_id)
         hass.config_entries.async_update_entry(entry, version=2)
         _LOGGER.info("Migrated Coway config entry %s to version 2", entry.entry_id)
-
-    return True

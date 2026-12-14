@@ -5,7 +5,7 @@ from __future__ import annotations
 from unittest.mock import AsyncMock
 
 from homeassistant.core import HomeAssistant
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.ha_coway.const import DOMAIN
 from custom_components.ha_coway.diagnostics import async_get_config_entry_diagnostics
@@ -23,7 +23,10 @@ async def test_diagnostics_redacts_sensitive_data(
     mock_coordinator_client: AsyncMock,
 ) -> None:
     """Test that diagnostics redacts sensitive fields."""
-    entry = MockConfigEntry(domain=DOMAIN, data=MOCK_ENTRY_DATA)
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={**MOCK_ENTRY_DATA, "token": {"access_token": "private-token"}},
+    )
     entry.add_to_hass(hass)
 
     await hass.config_entries.async_setup(entry.entry_id)
@@ -35,6 +38,7 @@ async def test_diagnostics_redacts_sensitive_data(
     entry_data = diagnostics["entry"]["data"]
     assert entry_data["username"] == "**REDACTED**"
     assert entry_data["password"] == "**REDACTED**"
+    assert "private-token" not in str(diagnostics)
 
     # Verify purifier data is present
     assert "purifiers" in diagnostics

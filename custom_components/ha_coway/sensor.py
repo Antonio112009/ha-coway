@@ -12,11 +12,11 @@ from homeassistant.components.sensor import (
     SensorStateClass,
 )
 from homeassistant.const import (
-    CONCENTRATION_MICROGRAMS_PER_CUBIC_METER,
-    CONCENTRATION_PARTS_PER_MILLION,
     LIGHT_LUX,
     PERCENTAGE,
     EntityCategory,
+    UnitOfDensity,
+    UnitOfRatio,
     UnitOfTime,
 )
 from homeassistant.core import HomeAssistant, callback
@@ -26,11 +26,10 @@ from pycoway import CowayPurifier
 
 from .const import DOMAIN
 from .coordinator import CowayConfigEntry, CowayDataUpdateCoordinator
-from .devices import AP_1512HHS_UK_EU_CODES, FAMILY_250S, detect_family
+from .devices import AP_1512HHS_UK_EU_CODES
 from .entity import (
     CowayEntity,
     async_remove_stale_entities,
-    async_track_new_purifiers,
 )
 
 PARALLEL_UPDATES = 0  # Read-only platform; data arrives via the coordinator
@@ -55,7 +54,7 @@ class CowaySensorEntityDescription(SensorEntityDescription):
 PM2_5_DESCRIPTION = CowaySensorEntityDescription(
     key="pm2_5",
     translation_key="pm2_5",
-    native_unit_of_measurement=CONCENTRATION_MICROGRAMS_PER_CUBIC_METER,
+    native_unit_of_measurement=UnitOfDensity.MICROGRAMS_PER_CUBIC_METER,
     device_class=SensorDeviceClass.PM25,
     state_class=SensorStateClass.MEASUREMENT,
     value_fn=lambda p: p.particulate_matter_2_5,
@@ -64,7 +63,7 @@ PM2_5_DESCRIPTION = CowaySensorEntityDescription(
 PM10_DESCRIPTION = CowaySensorEntityDescription(
     key="pm10",
     translation_key="pm10",
-    native_unit_of_measurement=CONCENTRATION_MICROGRAMS_PER_CUBIC_METER,
+    native_unit_of_measurement=UnitOfDensity.MICROGRAMS_PER_CUBIC_METER,
     device_class=SensorDeviceClass.PM10,
     state_class=SensorStateClass.MEASUREMENT,
     value_fn=lambda p: p.particulate_matter_10,
@@ -136,7 +135,7 @@ COMMON_DESCRIPTIONS: tuple[CowaySensorEntityDescription, ...] = (
     CowaySensorEntityDescription(
         key="co2",
         translation_key="co2",
-        native_unit_of_measurement=CONCENTRATION_PARTS_PER_MILLION,
+        native_unit_of_measurement=UnitOfRatio.PARTS_PER_MILLION,
         device_class=SensorDeviceClass.CO2,
         state_class=SensorStateClass.MEASUREMENT,
         value_fn=lambda p: p.carbon_dioxide,
@@ -188,7 +187,6 @@ def _get_sensor_descriptions(
     purifier: CowayPurifier,
 ) -> list[CowaySensorEntityDescription]:
     """Build model-specific sensor descriptions for a purifier."""
-    family = detect_family(purifier.device_attr)
     code = purifier.device_attr.code
     product_name = purifier.device_attr.product_name
     is_uk_eu_ap = code in AP_1512HHS_UK_EU_CODES
@@ -212,7 +210,7 @@ def _get_sensor_descriptions(
     )
 
     # Lux — 250S has an inverted sensor
-    if family == FAMILY_250S:
+    if purifier.capabilities.inverted_lux:
         descriptions.append(LUX_INVERTED_DESCRIPTION)
     else:
         descriptions.append(LUX_DESCRIPTION)
@@ -230,13 +228,18 @@ async def async_setup_entry(
     coordinator = entry.runtime_data
     ent_reg = er.async_get(hass)
 
+    # A sensor may have no reading when a purifier is first discovered.
+    # Retry only the missing entity keys on each subsequent snapshot.
+    added: set[str] = set()
+
     @callback
-    def _async_add_purifiers(device_ids: list[str]) -> None:
+    def _async_add_sensors() -> None:
         entities: list[CowaySensor] = []
-        for device_id in device_ids:
-            purifier = coordinator.data.purifiers[device_id]
+        for device_id, purifier in coordinator.data.purifiers.items():
             for description in _get_sensor_descriptions(purifier):
                 unique_id = f"{device_id}_{description.key}"
+                if unique_id in added:
+                    continue
                 # A None value normally means the model lacks this sensor, but
                 # it can also be a transient gap (device off or unreachable).
                 # Keep entities that already exist in the registry so history
@@ -247,8 +250,10 @@ async def async_setup_entry(
                     "sensor", DOMAIN, unique_id
                 ):
                     continue
+                added.add(unique_id)
                 entities.append(CowaySensor(coordinator, device_id, description))
-        async_add_entities(entities)
+        if entities:
+            async_add_entities(entities)
 
     async_remove_stale_entities(
         hass,
@@ -260,7 +265,8 @@ async def async_setup_entry(
             for description in _get_sensor_descriptions(purifier)
         },
     )
-    async_track_new_purifiers(entry, _async_add_purifiers)
+    _async_add_sensors()
+    entry.async_on_unload(coordinator.async_add_listener(_async_add_sensors))
 
 
 class CowaySensor(CowayEntity, SensorEntity):

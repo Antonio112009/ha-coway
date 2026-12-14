@@ -14,6 +14,11 @@ from .coordinator import CowayConfigEntry
 TO_REDACT = {
     CONF_PASSWORD,
     CONF_USERNAME,
+    "token",
+    "access_token",
+    "refresh_token",
+    "client_secret",
+    "name",
     "title",
     "unique_id",
     "device_id",

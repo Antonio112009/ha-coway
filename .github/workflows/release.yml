@@ -49,7 +49,7 @@ jobs:
           MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
         run: |
           head_message=$(git log -1 --format=%s main)
-          if printf '%s\n' "$head_message" | grep -qE '^Bump version to '; then
+          if grep -qE '^Bump version to ' <<< "$head_message"; then
             version=$(jq -r '.version' custom_components/ha_coway/manifest.json)
             echo "released=true" >> "$GITHUB_OUTPUT"
             echo "version=${version}" >> "$GITHUB_OUTPUT"
@@ -60,7 +60,7 @@ jobs:
           first_descendant=$(git rev-list --ancestry-path --reverse "${MERGE_SHA}..main" | head -n 1)
           if [ -n "$first_descendant" ]; then
             first_message=$(git log -1 --format=%s "$first_descendant")
-            if printf '%s\n' "$first_message" | grep -qE '^Bump version to '; then
+            if grep -qE '^Bump version to ' <<< "$first_message"; then
               echo "released=true" >> "$GITHUB_OUTPUT"
               echo "version=${first_message#Bump version to }" >> "$GITHUB_OUTPUT"
               echo "Found existing release bump for this merge."

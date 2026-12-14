@@ -20,9 +20,11 @@ select = [
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "-p no:respx --strict-config"
+pythonpath = ["."]
 testpaths = ["tests"]
-# pytest-timeout ships with the HA test harness; fail a hung test instead of
-# blocking CI until the job limit.
+# pytest-timeout is an explicit test dependency.
 timeout = 60
 
 [tool.mypy]

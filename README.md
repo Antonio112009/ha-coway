@@ -1,10 +1,13 @@
 # Coway Integration for Home Assistant
 
+<!-- ha-marketplace:exclude-start -->
 [![hacs_badge](https://img.shields.io/badge/HACS-Integration-41BDF5.svg)](https://hacs.xyz/)
 [![GitHub manifest version](https://img.shields.io/github/manifest-json/v/Antonio112009/ha-coway?filename=custom_components%2Fha_coway%2Fmanifest.json)](https://github.com/Antonio112009/ha-coway/releases)
-[![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2026.8%2B-18BCF2?logo=homeassistant&logoColor=white)](https://www.home-assistant.io/)
+[![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2026.12%2B-18BCF2?logo=homeassistant&logoColor=white)](https://www.home-assistant.io/)
 [![CI](https://github.com/Antonio112009/ha-coway/actions/workflows/ci.yml/badge.svg)](https://github.com/Antonio112009/ha-coway/actions/workflows/ci.yml)
 [![GitHub License](https://img.shields.io/github/license/Antonio112009/ha-coway)](LICENSE)
+
+<!-- ha-marketplace:exclude-end -->
 
 Custom [Home Assistant](https://www.home-assistant.io/) integration for [Coway](https://www.coway.com/) air purifiers connected through the IoCare+ cloud service.
 
@@ -20,7 +23,7 @@ This integration adds your Coway purifiers as Home Assistant devices, with suppo
 ## Highlights
 
 - Native Home Assistant config flow
-- HACS support
+- Home Assistant Marketplace and HACS installation by repository link
 - Multiple purifiers supported under one Coway account
 - Configurable cloud polling interval from 30 to 600 seconds
 - Model-aware entities so unsupported controls are not created
@@ -52,27 +55,23 @@ This integration adds your Coway purifiers as Home Assistant devices, with suppo
 
 ## Requirements
 
-- Home Assistant 2026.8 or newer
+- Home Assistant 2026.12 or newer
 - A Coway account that can sign in to the IoCare+ app
 - At least one purifier already registered in IoCare+
-- Home Assistant with access to HACS for the recommended install method
 
 > [!NOTE]
 > This is a cloud-polling integration. Commands are sent immediately, then the integration refreshes device state from Coway shortly after.
 
+<!-- ha-marketplace:exclude-start -->
 ## Installation
 
-### HACS (recommended)
+### Home Assistant Marketplace
 
-[![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Antonio112009&repository=ha-coway&category=integration)
+[Add Coway to your Marketplace](https://my.home-assistant.io/redirect/marketplace_repository/?owner=Antonio112009&repository=ha-coway&category=integration)
 
-> [!TIP]
-> If the button above doesn't work, manually add this repository as a custom repository in HACS:
-> 1. Open HACS in Home Assistant.
-> 2. Click the three dots in the top right, then choose **Custom repositories**.
-> 3. Add `https://github.com/Antonio112009/ha-coway` with category **Integration**.
-> 4. Install **Coway** from HACS.
-> 5. Restart Home Assistant.
+Open the link, confirm the repository owner is **Antonio112009**, install Coway
+and restart Home Assistant. The link adds this custom repository directly.
+You can also use the [HACS repository link](https://my.home-assistant.io/redirect/hacs_repository/?owner=Antonio112009&repository=ha-coway&category=integration).
 
 ### Manual
 
@@ -81,6 +80,8 @@ This integration adds your Coway purifiers as Home Assistant devices, with suppo
 
 > [!WARNING]
 > Manual installations don't receive update notifications. You can watch this repository or subscribe to [releases](https://github.com/Antonio112009/ha-coway/releases) to stay informed.
+
+<!-- ha-marketplace:exclude-end -->
 
 ## Setup
 
@@ -187,6 +188,12 @@ cards:
 - This is usually model-specific behavior rather than an error.
 - A purifier newly added to your Coway account appears on the next poll. If it does not, reload the integration.
 - Check whether the missing control is one of the model-specific differences listed above.
+
+### Filter readings after a reset
+
+Filter details are cached for up to ten minutes. A physical filter reset can
+take that long to appear. If a single purifier fails to respond, the others
+continue to update.
 
 ### Updates feel slow
 

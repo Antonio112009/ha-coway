@@ -18,11 +18,7 @@ from .coordinator import CowayConfigEntry, CowayDataUpdateCoordinator
 from .devices import (
     AP_1512HHS_UK_EU_CODES,
     API_TO_LIGHT_MODE,
-    FAMILY_250S,
-    LIGHT_MODE_OPTIONS_250S,
-    LIGHT_MODE_OPTIONS_ICONS,
     LIGHT_MODE_TO_API,
-    detect_family,
     uses_light_mode_select,
 )
 from .entity import (
@@ -119,11 +115,7 @@ def _get_select_descriptions(
 
     # Light mode select for 250S/IconS (these use multi-mode light instead of switch)
     if uses_light_mode_select(attr):
-        options = (
-            LIGHT_MODE_OPTIONS_250S
-            if detect_family(attr) == FAMILY_250S
-            else LIGHT_MODE_OPTIONS_ICONS
-        )
+        options = list(purifier.capabilities.light_modes)
         descriptions.append(
             CowaySelectEntityDescription(
                 key="light_mode",

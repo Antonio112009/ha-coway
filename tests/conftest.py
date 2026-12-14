@@ -8,7 +8,7 @@ import pytest
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import HomeAssistant
 from pycoway import CowayPurifier, DeviceAttributes, PurifierData
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.ha_coway.const import CONF_SKIP_PASSWORD_CHANGE, DOMAIN
 
@@ -119,12 +119,6 @@ async def setup_coway_integration(
     return entry, mock_client
 
 
-@pytest.fixture(autouse=True)
-def auto_enable_custom_integrations(enable_custom_integrations):
-    """Enable custom integrations for all tests."""
-    yield
-
-
 @pytest.fixture
 def mock_coway_client():
     """Mock CowayClient used in config_flow."""
@@ -159,6 +153,6 @@ def mock_setup_entry():
     """Mock async_setup_entry to avoid full platform setup."""
     with patch(
         "custom_components.ha_coway.async_setup_entry",
-        return_value=True,
+        return_value=None,
     ) as mock:
         yield mock

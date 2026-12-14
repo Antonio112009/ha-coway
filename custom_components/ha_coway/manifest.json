@@ -1,10 +1,16 @@
 {
   "domain": "ha_coway",
   "name": "Coway",
+  "categories": [
+    "climate.air_purifiers_humidifiers"
+  ],
   "codeowners": [
     "@Antonio112009"
   ],
   "config_flow": true,
+  "connectivity": [
+    "cloud"
+  ],
   "dependencies": [],
   "documentation": "https://github.com/Antonio112009/ha-coway",
   "integration_type": "hub",
@@ -14,7 +20,7 @@
     "pycoway"
   ],
   "requirements": [
-    "pycoway==3.1.0"
+    "pycoway==3.2.0"
   ],
   "version": "1.4.4"
 }

@@ -225,7 +225,7 @@ async def test_entity_unavailable_when_device_disappears(
 
 async def test_v1_fan_unique_id_is_migrated(hass: HomeAssistant) -> None:
     """Pre-existing fan entity with bare device_id unique_id is migrated."""
-    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    from pytest_homeassistant.common import MockConfigEntry
 
     from .conftest import MOCK_ENTRY_DATA
 

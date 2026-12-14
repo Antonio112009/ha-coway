@@ -265,17 +265,22 @@ async def test_command_is_serialized_with_polling(
     assert events == ["poll started", "poll finished", "command ran"]
 
 
+@pytest.mark.parametrize(
+    ("delay", "expected"), [(None, 900), (0, 30), (120, 120), (90000, 86400)]
+)
 async def test_rate_limit_defers_refresh(
     hass: HomeAssistant,
     mock_coordinator_client: AsyncMock,
+    delay: int | None,
+    expected: int,
 ) -> None:
     """Rate limits must not trigger another credential prompt."""
     entry = MockConfigEntry(domain=DOMAIN, data=MOCK_ENTRY_DATA)
     entry.add_to_hass(hass)
     coordinator = CowayDataUpdateCoordinator(hass, entry)
     mock_coordinator_client.async_get_purifiers_data.side_effect = RateLimited(
-        "slow down"
+        "slow down", retry_after=delay
     )
     with pytest.raises(UpdateFailed) as err:
         await coordinator._async_update_data()
-    assert err.value.retry_after == 900
+    assert err.value.retry_after == expected

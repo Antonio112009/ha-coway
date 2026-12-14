@@ -145,3 +145,18 @@ async def test_remove_device_refused_when_entry_not_loaded(
     )
 
     assert not await async_remove_config_entry_device(hass, entry, device_entry)
+
+
+async def test_failed_poll_does_not_allow_device_removal(hass: HomeAssistant) -> None:
+    """A device absent from a partial snapshot is still paired."""
+    entry, client = await setup_coway_integration(hass)
+    device = dr.async_get(hass).async_get_device_by_identifier(
+        (DOMAIN, "ABC123"), entry.entry_id
+    )
+    assert device is not None
+    data = make_purifier_data(make_purifier(device_id="SECOND", name="Bedroom"))
+    data.failed_device_ids = ("ABC123",)
+    client.async_get_purifiers_data.return_value = data
+    await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+    assert not await async_remove_config_entry_device(hass, entry, device)

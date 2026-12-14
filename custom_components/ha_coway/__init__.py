@@ -69,9 +69,8 @@ async def async_remove_config_entry_device(
     if entry.state is not ConfigEntryState.LOADED:
         return False
     snapshot = entry.runtime_data.data
-    # Newer pycoway snapshots distinguish failed polls from an unpaired device.
-    current_ids = set(snapshot.purifiers)
-    current_ids.update(getattr(snapshot, "failed_device_ids", ()))
+    # A failed poll is not evidence that the account unpaired this device.
+    current_ids = set(snapshot.purifiers).union(snapshot.failed_device_ids)
     return not any(
         domain == DOMAIN and device_id in current_ids
         for domain, device_id in device_entry.identifiers

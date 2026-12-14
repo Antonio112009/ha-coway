@@ -1,6 +1,6 @@
 """Model-specific device configuration for Coway purifiers."""
 
-from pycoway import DeviceAttributes, LightMode
+from pycoway import DeviceAttributes, LightMode, capabilities_for
 
 # ── Model identification ──────────────────────────────────────────────
 #
@@ -35,7 +35,7 @@ def detect_family(attr: DeviceAttributes) -> str | None:
 
 def uses_light_mode_select(attr: DeviceAttributes) -> bool:
     """Multi-mode light models get a select instead of an on/off switch."""
-    return detect_family(attr) in (FAMILY_250S, FAMILY_ICONS)
+    return len(capabilities_for(attr).light_modes) > 2
 
 
 # AP-1512HHS UK/EU device codes — these lack a pre-filter wash setting
@@ -50,19 +50,11 @@ PRESET_NIGHT = "night"
 PRESET_RAPID = "rapid"
 PRESET_AUTO_ECO = "auto_eco"
 
-# Base preset modes per model (dynamic modes like auto_eco added at runtime).
-AP_1512HHS_PRESET_MODES: list[str] = [PRESET_AUTO, PRESET_ECO]
-MODEL_250S_PRESET_MODES: list[str] = [PRESET_AUTO, PRESET_NIGHT, PRESET_RAPID]
-DEFAULT_PRESET_MODES: list[str] = [PRESET_AUTO, PRESET_NIGHT]
-
 # 250S fan speeds that are not user-selectable (rapid=5, smart eco=9).
 MODEL_250S_HIDDEN_SPEEDS: frozenset[int] = frozenset({5, 9})
 MODEL_250S_AUTO_ECO_SPEED: int = 9
 
 # ── Light mode configuration ─────────────────────────────────────────
-
-LIGHT_MODE_OPTIONS_250S: list[str] = ["on", "off", "aqi_off"]
-LIGHT_MODE_OPTIONS_ICONS: list[str] = ["on", "off", "aqi_off", "half_off"]
 
 LIGHT_MODE_TO_API: dict[str, LightMode] = {
     "on": LightMode.ON,

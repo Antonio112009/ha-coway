@@ -189,6 +189,12 @@ cards:
 - A purifier newly added to your Coway account appears on the next poll. If it does not, reload the integration.
 - Check whether the missing control is one of the model-specific differences listed above.
 
+### Filter readings after a reset
+
+Filter details are cached for up to ten minutes. A physical filter reset can
+take that long to appear. If a single purifier fails to respond, the others
+continue to update.
+
 ### Updates feel slow
 
 - Lower the polling interval in the integration options.

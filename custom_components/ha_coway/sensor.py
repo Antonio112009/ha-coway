@@ -26,7 +26,7 @@ from pycoway import CowayPurifier
 
 from .const import DOMAIN
 from .coordinator import CowayConfigEntry, CowayDataUpdateCoordinator
-from .devices import AP_1512HHS_UK_EU_CODES, FAMILY_250S, detect_family
+from .devices import AP_1512HHS_UK_EU_CODES
 from .entity import (
     CowayEntity,
     async_remove_stale_entities,
@@ -187,7 +187,6 @@ def _get_sensor_descriptions(
     purifier: CowayPurifier,
 ) -> list[CowaySensorEntityDescription]:
     """Build model-specific sensor descriptions for a purifier."""
-    family = detect_family(purifier.device_attr)
     code = purifier.device_attr.code
     product_name = purifier.device_attr.product_name
     is_uk_eu_ap = code in AP_1512HHS_UK_EU_CODES
@@ -211,7 +210,7 @@ def _get_sensor_descriptions(
     )
 
     # Lux — 250S has an inverted sensor
-    if family == FAMILY_250S:
+    if purifier.capabilities.inverted_lux:
         descriptions.append(LUX_INVERTED_DESCRIPTION)
     else:
         descriptions.append(LUX_DESCRIPTION)

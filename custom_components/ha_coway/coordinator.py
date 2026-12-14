@@ -57,9 +57,8 @@ def _translate_coway_errors(context: str) -> Iterator[None]:
             translation_key="auth_failed",
         ) from err
     except RateLimited as err:
-        # pycoway 3.1 reports rate limiting without a retry interval.
-        delay = getattr(err, "retry_after", None)
-        seconds = min(max(delay, 30), 86400) if isinstance(delay, int) else 900
+        delay = err.retry_after
+        seconds = min(max(delay, 30), 86400) if delay is not None else 900
         raise UpdateFailed("Coway rate limit reached", retry_after=seconds) from err
     except CowayError as err:
         raise UpdateFailed(f"{context}: {err}") from err

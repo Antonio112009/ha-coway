@@ -19,13 +19,10 @@ from pycoway import CowayPurifier, DeviceAttributes
 from .const import COMMAND_CHAIN_DELAY
 from .coordinator import CowayConfigEntry, CowayDataUpdateCoordinator
 from .devices import (
-    AP_1512HHS_PRESET_MODES,
-    DEFAULT_PRESET_MODES,
     FAMILY_250S,
     FAMILY_AP_1512HHS,
     MODEL_250S_AUTO_ECO_SPEED,
     MODEL_250S_HIDDEN_SPEEDS,
-    MODEL_250S_PRESET_MODES,
     PRESET_AUTO,
     PRESET_AUTO_ECO,
     PRESET_ECO,
@@ -86,16 +83,11 @@ class CowayFan(CowayEntity, FanEntity):
         purifier = self.purifier
         family = detect_family(purifier.device_attr)
 
-        if family == FAMILY_AP_1512HHS:
-            return list(AP_1512HHS_PRESET_MODES)
+        modes = list(purifier.capabilities.modes)
         if family == FAMILY_250S:
-            modes = list(MODEL_250S_PRESET_MODES)
             if purifier.fan_speed == MODEL_250S_AUTO_ECO_SPEED:
                 modes.insert(1, PRESET_AUTO_ECO)
-            return modes
-        # Default (400S, IconS, others)
-        modes = list(DEFAULT_PRESET_MODES)
-        if purifier.eco_mode:
+        elif family != FAMILY_AP_1512HHS and purifier.eco_mode:
             modes.insert(1, PRESET_AUTO_ECO)
         return modes
 

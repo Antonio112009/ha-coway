@@ -14,7 +14,14 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.aiohttp_client import async_create_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
-from pycoway import AuthError, CowayClient, CowayError, PasswordExpired, PurifierData
+from pycoway import (
+    AuthError,
+    CowayClient,
+    CowayError,
+    PasswordExpired,
+    PurifierData,
+    RateLimited,
+)
 
 from .const import (
     CONF_POLLING_INTERVAL,
@@ -49,6 +56,11 @@ def _translate_coway_errors(context: str) -> Iterator[None]:
             translation_domain=DOMAIN,
             translation_key="auth_failed",
         ) from err
+    except RateLimited as err:
+        # pycoway 3.1 reports rate limiting without a retry interval.
+        delay = getattr(err, "retry_after", None)
+        seconds = min(max(delay, 30), 86400) if isinstance(delay, int) else 900
+        raise UpdateFailed("Coway rate limit reached", retry_after=seconds) from err
     except CowayError as err:
         raise UpdateFailed(f"{context}: {err}") from err
 

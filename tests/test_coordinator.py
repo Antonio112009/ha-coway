@@ -8,8 +8,14 @@ import pytest
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import UpdateFailed
-from pycoway import AuthError, CowayConnectionError, CowayError, PasswordExpired
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pycoway import (
+    AuthError,
+    CowayConnectionError,
+    CowayError,
+    PasswordExpired,
+    RateLimited,
+)
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.ha_coway.const import DOMAIN
 from custom_components.ha_coway.coordinator import CowayDataUpdateCoordinator
@@ -257,3 +263,19 @@ async def test_command_is_serialized_with_polling(
     await poll_task
     await command_task
     assert events == ["poll started", "poll finished", "command ran"]
+
+
+async def test_rate_limit_defers_refresh(
+    hass: HomeAssistant,
+    mock_coordinator_client: AsyncMock,
+) -> None:
+    """Rate limits must not trigger another credential prompt."""
+    entry = MockConfigEntry(domain=DOMAIN, data=MOCK_ENTRY_DATA)
+    entry.add_to_hass(hass)
+    coordinator = CowayDataUpdateCoordinator(hass, entry)
+    mock_coordinator_client.async_get_purifiers_data.side_effect = RateLimited(
+        "slow down"
+    )
+    with pytest.raises(UpdateFailed) as err:
+        await coordinator._async_update_data()
+    assert err.value.retry_after == 900

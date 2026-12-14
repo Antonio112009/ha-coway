@@ -1,21 +1,19 @@
 version: 2
 updates:
-  # Keep the workflow actions on their newest releases. PRs target
-  # development because only that branch may open PRs against main.
   - package-ecosystem: github-actions
     directory: /
+    target-branch: development
     schedule:
       interval: weekly
-    target-branch: development
+    groups:
+      actions:
+        update-types: [minor, patch]
 
-  # Track the Home Assistant test harness (and with it Home Assistant
-  # itself) so CI shows breaking changes early. pycoway bumps stay manual:
-  # they also need manifest.json and the hacs.json Home Assistant floor
-  # reviewed.
   - package-ecosystem: pip
     directory: /
+    target-branch: development
     schedule:
       interval: weekly
-    target-branch: development
+    # Match the release on PyPI, manifest.json and the HA floor together.
     ignore:
       - dependency-name: pycoway

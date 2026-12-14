@@ -23,7 +23,7 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.14"
-      - run: pip install ruff
+      - run: pip install -r requirements-dev.txt
       - run: ruff check .
       - run: ruff format --check .
 
@@ -33,7 +33,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
-          # Home Assistant 2026.3+ and its test harness require Python >= 3.14
+          # Home Assistant 2026.12 and its test harness require Python >= 3.14
           python-version: "3.14"
       - run: pip install -r requirements-test.txt
       - run: pytest

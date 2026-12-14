@@ -1,0 +1,17 @@
+name: Device support
+description: Request support for a model or a missing control
+body:
+  - type: input
+    id: model
+    attributes:
+      label: Model name and product code
+      description: Use the product code, never the serial number.
+    validations:
+      required: true
+  - type: textarea
+    id: features
+    attributes:
+      label: Which features does IoCare+ show? Which are missing here?
+      description: Include your region and project version. Omit personal data and credentials.
+    validations:
+      required: true

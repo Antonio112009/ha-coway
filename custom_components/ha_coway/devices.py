@@ -16,6 +16,7 @@ FAMILY_ICONS = "icons"
 _FAMILY_PATTERNS: tuple[tuple[str, str], ...] = (
     ("1512", FAMILY_AP_1512HHS),
     ("250", FAMILY_250S),
+    ("ap-1720g", FAMILY_250S),
     ("icon", FAMILY_ICONS),
 )
 

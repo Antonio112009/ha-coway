@@ -4,8 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import math
-from collections.abc import Awaitable, Callable
-from typing import Any, Literal
+from typing import Any, Literal, cast
 
 from homeassistant.components.fan import FanEntity, FanEntityFeature
 from homeassistant.core import HomeAssistant, callback
@@ -14,7 +13,7 @@ from homeassistant.util.percentage import (
     percentage_to_ranged_value,
     ranged_value_to_percentage,
 )
-from pycoway import CowayPurifier, DeviceAttributes
+from pycoway import CowayPurifier
 
 from .const import COMMAND_CHAIN_DELAY
 from .coordinator import CowayConfigEntry, CowayDataUpdateCoordinator
@@ -35,7 +34,13 @@ from .entity import CowayEntity, async_track_new_purifiers
 PARALLEL_UPDATES = 1  # Serialize cloud control commands
 
 SPEED_RANGE = (1, 3)
-_SPEED_TO_API: dict[int, Literal["1", "2", "3"]] = {1: "1", 2: "2", 3: "3"}
+_MODE_TO_API: dict[str, Literal["auto", "eco", "night", "rapid"]] = {
+    PRESET_AUTO: "auto",
+    PRESET_AUTO_ECO: "eco",
+    PRESET_ECO: "eco",
+    PRESET_NIGHT: "night",
+    PRESET_RAPID: "rapid",
+}
 
 
 async def async_setup_entry(
@@ -132,11 +137,7 @@ class CowayFan(CowayEntity, FanEntity):
         **kwargs: Any,
     ) -> None:
         """Turn on the purifier."""
-        client = self.coordinator.client
-        attr = self.purifier.device_attr
-        await self._async_send_command(
-            "turn on", client.async_set_power(attr, is_on=True)
-        )
+        await self._async_send_command("turn on", self._device.set_power(True))
         self.purifier.is_on = True
         self.purifier.light_on = True
         if preset_mode is not None:
@@ -152,11 +153,7 @@ class CowayFan(CowayEntity, FanEntity):
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         """Turn off the purifier."""
-        client = self.coordinator.client
-        attr = self.purifier.device_attr
-        await self._async_send_command(
-            "turn off", client.async_set_power(attr, is_on=False)
-        )
+        await self._async_send_command("turn off", self._device.set_power(False))
         self.purifier.is_on = False
         self.purifier.light_on = False
         self.async_write_ha_state()
@@ -168,11 +165,7 @@ class CowayFan(CowayEntity, FanEntity):
             await self.async_turn_off()
             return
         if not self.is_on:
-            client = self.coordinator.client
-            attr = self.purifier.device_attr
-            await self._async_send_command(
-                "power on", client.async_set_power(attr, is_on=True)
-            )
+            await self._async_send_command("power on", self._device.set_power(True))
             self.purifier.is_on = True
             self.purifier.light_on = True
             await asyncio.sleep(COMMAND_CHAIN_DELAY)
@@ -180,13 +173,12 @@ class CowayFan(CowayEntity, FanEntity):
 
     async def _apply_speed(self, percentage: int) -> None:
         """Send the speed command and update optimistic state."""
-        speed = math.ceil(percentage_to_ranged_value(SPEED_RANGE, percentage))
-        await self._async_send_command(
-            "set speed",
-            self.coordinator.client.async_set_fan_speed(
-                self.purifier.device_attr, speed=_SPEED_TO_API[speed]
-            ),
+        # HA percentages above zero map to the three supported speed levels.
+        speed = cast(
+            Literal[1, 2, 3],
+            math.ceil(percentage_to_ranged_value(SPEED_RANGE, percentage)),
         )
+        await self._async_send_command("set speed", self._device.set_speed(speed))
         self.purifier.fan_speed = speed
         self.purifier.auto_mode = False
         self.purifier.night_mode = False
@@ -198,11 +190,7 @@ class CowayFan(CowayEntity, FanEntity):
     async def async_set_preset_mode(self, preset_mode: str) -> None:
         """Set the preset mode."""
         if not self.is_on:
-            client = self.coordinator.client
-            attr = self.purifier.device_attr
-            await self._async_send_command(
-                "power on", client.async_set_power(attr, is_on=True)
-            )
+            await self._async_send_command("power on", self._device.set_power(True))
             self.purifier.is_on = True
             self.purifier.light_on = True
             await asyncio.sleep(COMMAND_CHAIN_DELAY)
@@ -210,55 +198,16 @@ class CowayFan(CowayEntity, FanEntity):
 
     async def _apply_preset_mode(self, preset_mode: str) -> None:
         """Send the preset mode command and update optimistic state."""
-        attr = self.purifier.device_attr
-        client = self.coordinator.client
+        mode = _MODE_TO_API[preset_mode]
+        await self._async_send_command(
+            f"set preset {preset_mode}", self._device.set_mode(mode)
+        )
         purifier = self.purifier
-
-        # mode -> (api method, (auto, eco, night, rapid), fan_speed)
-        mode_map: dict[
-            str,
-            tuple[
-                Callable[[DeviceAttributes], Awaitable[None]],
-                tuple[bool, bool, bool, bool],
-                int,
-            ],
-        ] = {
-            PRESET_AUTO: (
-                client.async_set_auto_mode,
-                (True, False, False, False),
-                1,
-            ),
-            PRESET_AUTO_ECO: (
-                client.async_set_eco_mode,
-                (False, True, False, False),
-                0,
-            ),
-            PRESET_NIGHT: (
-                client.async_set_night_mode,
-                (False, False, True, False),
-                0,
-            ),
-            PRESET_ECO: (
-                client.async_set_eco_mode,
-                (False, True, False, False),
-                0,
-            ),
-            PRESET_RAPID: (
-                client.async_set_rapid_mode,
-                (False, False, False, True),
-                0,
-            ),
-        }
-        # Home Assistant rejects modes missing from preset_modes before
-        # calling the entity, so every mode that reaches here is mapped.
-        api_call, (auto, eco, night, rapid), fan_speed = mode_map[preset_mode]
-
-        await self._async_send_command(f"set preset {preset_mode}", api_call(attr))
-        purifier.auto_mode = auto
-        purifier.eco_mode = eco
-        purifier.night_mode = night
-        purifier.rapid_mode = rapid
-        purifier.fan_speed = fan_speed
+        purifier.auto_mode = mode == PRESET_AUTO
+        purifier.eco_mode = mode == PRESET_ECO
+        purifier.night_mode = mode == PRESET_NIGHT
+        purifier.rapid_mode = mode == PRESET_RAPID
+        purifier.fan_speed = 1 if purifier.auto_mode else 0
 
         self.async_write_ha_state()
         self._schedule_refresh()

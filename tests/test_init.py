@@ -156,7 +156,7 @@ async def test_failed_poll_does_not_allow_device_removal(hass: HomeAssistant) ->
     assert device is not None
     data = make_purifier_data(make_purifier(device_id="SECOND", name="Bedroom"))
     data.failed_device_ids = ("ABC123",)
-    client.async_get_purifiers_data.return_value = data
+    client.devices.refresh.return_value = data
     await entry.runtime_data.async_refresh()
     await hass.async_block_till_done()
     assert not await async_remove_config_entry_device(hass, entry, device)

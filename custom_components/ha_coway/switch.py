@@ -10,7 +10,7 @@ from homeassistant.components.switch import SwitchEntity, SwitchEntityDescriptio
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
-from pycoway import CowayPurifier, DeviceAttributes
+from pycoway import CowayPurifier, DeviceAttributes, PurifierDevice
 
 from .coordinator import CowayConfigEntry, CowayDataUpdateCoordinator
 from .devices import FAMILY_250S, detect_family, uses_light_mode_select
@@ -28,12 +28,7 @@ class CowaySwitchEntityDescription(SwitchEntityDescription):
     """Describe a Coway switch entity."""
 
     is_on_fn: Callable[[CowayPurifier], bool | None]
-    turn_on_fn: Callable[
-        [CowayDataUpdateCoordinator, DeviceAttributes], Awaitable[None]
-    ]
-    turn_off_fn: Callable[
-        [CowayDataUpdateCoordinator, DeviceAttributes], Awaitable[None]
-    ]
+    set_fn: Callable[[PurifierDevice, bool], Awaitable[None]]
     is_supported: Callable[[DeviceAttributes], bool] = field(default=lambda attr: True)
 
 
@@ -42,8 +37,7 @@ SWITCH_DESCRIPTIONS: tuple[CowaySwitchEntityDescription, ...] = (
         key="light",
         translation_key="light",
         is_on_fn=lambda p: p.light_on,
-        turn_on_fn=lambda c, a: c.client.async_set_light(a, light_on=True),
-        turn_off_fn=lambda c, a: c.client.async_set_light(a, light_on=False),
+        set_fn=lambda device, enabled: device.set_light(enabled),
         # 250S/IconS use a multi-mode light select instead.
         is_supported=lambda attr: not uses_light_mode_select(attr),
     ),
@@ -52,8 +46,7 @@ SWITCH_DESCRIPTIONS: tuple[CowaySwitchEntityDescription, ...] = (
         translation_key="button_lock",
         entity_category=EntityCategory.CONFIG,
         is_on_fn=lambda p: p.button_lock == 1 if p.button_lock is not None else None,
-        turn_on_fn=lambda c, a: c.client.async_set_button_lock(a, value="1"),
-        turn_off_fn=lambda c, a: c.client.async_set_button_lock(a, value="0"),
+        set_fn=lambda device, enabled: device.set_button_lock(enabled),
         is_supported=lambda attr: detect_family(attr) == FAMILY_250S,
     ),
 )
@@ -131,9 +124,7 @@ class CowaySwitch(CowayEntity, SwitchEntity):
         """Turn on the switch."""
         await self._async_send_command(
             "turn on",
-            self.entity_description.turn_on_fn(
-                self.coordinator, self.purifier.device_attr
-            ),
+            self.entity_description.set_fn(self._device, True),
         )
         self._optimistic_state = True
         self.async_write_ha_state()
@@ -143,9 +134,7 @@ class CowaySwitch(CowayEntity, SwitchEntity):
         """Turn off the switch."""
         await self._async_send_command(
             "turn off",
-            self.entity_description.turn_off_fn(
-                self.coordinator, self.purifier.device_attr
-            ),
+            self.entity_description.set_fn(self._device, False),
         )
         self._optimistic_state = False
         self.async_write_ha_state()

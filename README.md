@@ -53,6 +53,14 @@ This integration adds your Coway purifiers as Home Assistant devices, with suppo
   </tr>
 </table>
 
+## Upgrading from 1.5
+
+Home Assistant installs [pycoway 4.0.0](https://pypi.org/project/pycoway/4.0.0/)
+automatically when you update the integration and restart. Keep your existing
+Coway entry, entity IDs and automations. You do not need to pair the purifiers
+again. Only standalone Python scripts that call pycoway directly need the
+[4.0 API migration guide](https://github.com/Antonio112009/pycoway/blob/v4.0.0/README.md#migrating-from-3x-to-40).
+
 ## Requirements
 
 - Home Assistant 2026.12 or newer

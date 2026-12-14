@@ -29,9 +29,7 @@ async def test_new_purifier_is_added_on_next_poll(
         assert hass.states.get(entity_id) is None
 
     bedroom = make_purifier(device_id="XYZ789", name="Bedroom Purifier")
-    mock_client.async_get_purifiers_data.return_value = make_purifier_data(
-        living_room, bedroom
-    )
+    mock_client.devices.refresh.return_value = make_purifier_data(living_room, bedroom)
     await entry.runtime_data.async_refresh()
     await hass.async_block_till_done()
 
@@ -54,7 +52,7 @@ async def test_late_sensor_added_once(hass: HomeAssistant) -> None:
     )
     registry = er.async_get(hass)
     assert registry.async_get_entity_id("sensor", "ha_coway", "ABC123_pm10") is None
-    client.async_get_purifiers_data.return_value = make_purifier_data(
+    client.devices.refresh.return_value = make_purifier_data(
         make_purifier(particulate_matter_10=0)
     )
     for _ in range(2):

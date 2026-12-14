@@ -99,7 +99,7 @@ async def test_250s_has_lock_no_light(hass: HomeAssistant) -> None:
 
 
 async def test_light_switch_on_calls_api(hass: HomeAssistant) -> None:
-    """Turning on the light switch calls async_set_light(light_on=True)."""
+    """Turning on the light switch calls set_light(enabled=True)."""
     data = make_purifier_data(make_purifier(light_on=False))
     entry, mock_client = await setup_coway_integration(hass, data)
 
@@ -110,13 +110,11 @@ async def test_light_switch_on_calls_api(hass: HomeAssistant) -> None:
         blocking=True,
     )
 
-    mock_client.async_set_light.assert_awaited_once()
-    call_kwargs = mock_client.async_set_light.call_args
-    assert call_kwargs.kwargs["light_on"] is True
+    mock_client.devices.for_state.return_value.set_light.assert_awaited_once_with(True)
 
 
 async def test_light_switch_off_calls_api(hass: HomeAssistant) -> None:
-    """Turning off the light switch calls async_set_light(light_on=False)."""
+    """Turning off the light switch calls set_light(enabled=False)."""
     data = make_purifier_data(make_purifier(light_on=True))
     entry, mock_client = await setup_coway_integration(hass, data)
 
@@ -127,9 +125,7 @@ async def test_light_switch_off_calls_api(hass: HomeAssistant) -> None:
         blocking=True,
     )
 
-    mock_client.async_set_light.assert_awaited_once()
-    call_kwargs = mock_client.async_set_light.call_args
-    assert call_kwargs.kwargs["light_on"] is False
+    mock_client.devices.for_state.return_value.set_light.assert_awaited_once_with(False)
 
 
 async def test_light_switch_state_reflects_data(hass: HomeAssistant) -> None:

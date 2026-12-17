@@ -13,6 +13,9 @@ Custom [Home Assistant](https://www.home-assistant.io/) integration for [Coway](
 
 This integration adds your Coway purifiers as Home Assistant devices, with support for fan control, preset modes, filter-life sensors, air-quality metrics, timer controls, and model-specific features such as light modes and button lock.
 
+> [!NOTE]
+> This is an unofficial community integration. It is not affiliated with or endorsed by Coway Co., Ltd. Coway, IoCare+ and Airmega are trademarks of their respective owner.
+
 <p align="center">
   <img src="https://raw.githubusercontent.com/Antonio112009/ha-coway/main/docs/images/device-page.png" alt="Coway Airmega 400S device page in Home Assistant, showing controls, air-quality sensors, configuration and filter life" width="900">
 </p>
@@ -118,6 +121,12 @@ After setup, you can adjust the polling interval from **Settings** > **Devices &
 
 To change the password, the username, or the password-change setting later, use **Reconfigure** from the integration menu. Purifiers added to your Coway account later appear on the next poll without a reload, and a purifier that is no longer in your account can be deleted from its device page.
 
+## Removing the integration
+
+1. Go to **Settings** > **Devices & Services** > **Coway**, open the integration menu and select **Delete**.
+2. If you installed it from the Marketplace or HACS, uninstall Coway there as well. For a manual installation, delete `config/custom_components/ha_coway`.
+3. Restart Home Assistant.
+
 ## Entities
 
 Each purifier is exposed as a device in Home Assistant. The exact entity set depends on the model and on which values the Coway API reports for that device.
@@ -189,7 +198,7 @@ cards:
 
 - Confirm the same username and password work in the IoCare+ app.
 - If Coway is forcing a password rotation, enable **Skip password change prompt** during setup or update the password in the app first.
-- If authentication stops working later, remove and re-add the integration.
+- If authentication stops working later, use **Reconfigure** from the integration menu or follow the re-authentication prompt in Home Assistant.
 
 ### Some entities are missing
 

@@ -20,7 +20,7 @@
     "pycoway"
   ],
   "requirements": [
-    "pycoway==4.0.0"
+    "pycoway==4.1.0"
   ],
   "version": "1.6.1"
 }

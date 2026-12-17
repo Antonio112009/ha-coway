@@ -3,6 +3,11 @@ name: CI
 on:
   pull_request:
     branches: [main, development]
+  # Validate every release commit on main, and allow manual runs, so the
+  # catalog review can link a passing HACS and hassfest run at the tag.
+  push:
+    branches: [main]
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}

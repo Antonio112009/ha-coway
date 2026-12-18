@@ -5,6 +5,7 @@ from __future__ import annotations
 from unittest.mock import AsyncMock, patch
 
 import pytest
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import UpdateFailed
@@ -12,15 +13,23 @@ from pycoway import (
     AuthError,
     CowayConnectionError,
     CowayError,
-    PasswordExpired,
+    DeviceFlowError,
     RateLimited,
+    SessionExpired,
 )
 from pytest_homeassistant.common import MockConfigEntry
 
-from custom_components.ha_coway.const import DOMAIN
+from custom_components.ha_coway.const import CONF_CLIENT_ID, CONF_TOKENS, DOMAIN
 from custom_components.ha_coway.coordinator import CowayDataUpdateCoordinator
 
-from .conftest import MOCK_ENTRY_DATA
+from .conftest import (
+    MOCK_CLIENT_ID,
+    MOCK_DEVICE_ID,
+    MOCK_ENTRY_DATA,
+    MOCK_PASSWORD_ENTRY_DATA,
+    make_tokens,
+    setup_coway_integration,
+)
 
 
 async def test_coordinator_setup_success(
@@ -69,12 +78,12 @@ async def test_coordinator_setup_transient_error_is_not_auth_failure(
         await coordinator._async_setup()
 
 
-async def test_coordinator_setup_password_expired(
+async def test_coordinator_setup_session_expired(
     hass: HomeAssistant,
     mock_coordinator_client: AsyncMock,
 ) -> None:
-    """Test coordinator raises ConfigEntryAuthFailed on PasswordExpired."""
-    mock_coordinator_client.login.side_effect = PasswordExpired("Password expired")
+    """An ended Coway sign-in asks the user to sign in again."""
+    mock_coordinator_client.login.side_effect = SessionExpired("ended")
 
     entry = MockConfigEntry(domain=DOMAIN, data=MOCK_ENTRY_DATA)
     entry.add_to_hass(hass)
@@ -152,14 +161,12 @@ async def test_coordinator_update_auth_error_triggers_reauth(
         await coordinator._async_update_data()
 
 
-async def test_coordinator_update_password_expired_triggers_reauth(
+async def test_coordinator_update_session_expired_triggers_reauth(
     hass: HomeAssistant,
     mock_coordinator_client: AsyncMock,
 ) -> None:
-    """A PasswordExpired during data fetch raises ConfigEntryAuthFailed."""
-    mock_coordinator_client.devices.refresh.side_effect = PasswordExpired(
-        "Password expired"
-    )
+    """A sign-in that ends during a poll raises ConfigEntryAuthFailed."""
+    mock_coordinator_client.devices.refresh.side_effect = SessionExpired("ended")
 
     entry = MockConfigEntry(domain=DOMAIN, data=MOCK_ENTRY_DATA)
     entry.add_to_hass(hass)
@@ -170,17 +177,22 @@ async def test_coordinator_update_password_expired_triggers_reauth(
         await coordinator._async_update_data()
 
 
-async def test_coordinator_default_polling_interval(
+async def test_coordinator_update_device_flow_error_is_not_reauth(
     hass: HomeAssistant,
     mock_coordinator_client: AsyncMock,
 ) -> None:
-    """Test coordinator uses default polling interval when not configured."""
+    """A Coway ID error other than an ended sign-in is retried, not reauth."""
+    mock_coordinator_client.devices.refresh.side_effect = DeviceFlowError(
+        "Coway ID error: invalid_client", error="invalid_client"
+    )
+
     entry = MockConfigEntry(domain=DOMAIN, data=MOCK_ENTRY_DATA)
     entry.add_to_hass(hass)
 
     coordinator = CowayDataUpdateCoordinator(hass, entry)
 
-    assert coordinator.update_interval.total_seconds() == 60
+    with pytest.raises(UpdateFailed):
+        await coordinator._async_update_data()
 
 
 async def test_coordinator_custom_polling_interval(
@@ -200,24 +212,59 @@ async def test_coordinator_custom_polling_interval(
     assert coordinator.update_interval.total_seconds() == 120
 
 
-async def test_coordinator_skip_password_change_default(
-    hass: HomeAssistant,
-) -> None:
-    """Test coordinator defaults skip_password_change to True when not in data."""
-    entry_data = {
-        "username": "test@example.com",
-        "password": "test_pass",
-    }
-    entry = MockConfigEntry(domain=DOMAIN, data=entry_data)
+async def test_password_entry_has_to_sign_in_again(hass: HomeAssistant) -> None:
+    """An entry created with a Coway password starts a reauth flow."""
+    entry = MockConfigEntry(domain=DOMAIN, data=MOCK_PASSWORD_ENTRY_DATA, version=2)
     entry.add_to_hass(hass)
 
-    with patch(
-        "custom_components.ha_coway.coordinator.CowayClient",
-    ) as mock_client_class:
-        CowayDataUpdateCoordinator(hass, entry)
-        mock_client_class.assert_called_once()
-        call_kwargs = mock_client_class.call_args
-        assert call_kwargs.kwargs["skip_password_change"] is True
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert entry.state is ConfigEntryState.SETUP_ERROR
+    assert entry.version == 3
+    flows = hass.config_entries.flow.async_progress_by_handler(DOMAIN)
+    assert [flow["context"]["source"] for flow in flows] == ["reauth"]
+
+
+async def test_client_is_built_on_the_stored_sign_in(hass: HomeAssistant) -> None:
+    """The client gets its token from the stored sign-in, with HA's session."""
+    entry = MockConfigEntry(domain=DOMAIN, data=MOCK_ENTRY_DATA)
+    entry.add_to_hass(hass)
+
+    with (
+        patch("custom_components.ha_coway.coordinator.CowayClient") as client_class,
+        patch("custom_components.ha_coway.coordinator.CowayDeviceFlow") as flow_class,
+    ):
+        coordinator = CowayDataUpdateCoordinator(hass, entry)
+
+    assert flow_class.call_args.args == (MOCK_CLIENT_ID,)
+    assert flow_class.call_args.kwargs["device_id"] == MOCK_DEVICE_ID
+    assert flow_class.call_args.kwargs["device_name"] == "Home Assistant Coway"
+    assert client_class.call_args.args == (coordinator.auth,)
+    assert (
+        client_class.call_args.kwargs["on_token_rejected"]
+        == coordinator.auth.token_rejected
+    )
+    assert coordinator.auth.tokens.refresh_token == "ref-1"
+
+
+async def test_rotated_tokens_are_saved_without_a_reload(
+    hass: HomeAssistant,
+) -> None:
+    """A refreshed sign-in is written to the entry and nothing restarts."""
+    entry, client = await setup_coway_integration(hass)
+    coordinator = entry.runtime_data
+
+    await coordinator._async_save_tokens(
+        make_tokens(access_token="acc-2", refresh_token="ref-2")
+    )
+    await hass.async_block_till_done()
+
+    assert entry.data[CONF_TOKENS]["refresh_token"] == "ref-2"
+    assert entry.data[CONF_CLIENT_ID] == MOCK_CLIENT_ID
+    assert entry.state is ConfigEntryState.LOADED
+    assert entry.runtime_data is coordinator
+    client.login.assert_awaited_once()
 
 
 async def test_command_is_serialized_with_polling(

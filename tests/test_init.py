@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, patch
 
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
@@ -15,7 +15,9 @@ from custom_components.ha_coway import async_remove_config_entry_device
 from custom_components.ha_coway.const import DOMAIN
 
 from .conftest import (
+    MOCK_CLIENT_ID,
     MOCK_ENTRY_DATA,
+    MOCK_PASSWORD_ENTRY_DATA,
     make_purifier,
     make_purifier_data,
     setup_coway_integration,
@@ -160,3 +162,30 @@ async def test_failed_poll_does_not_allow_device_removal(hass: HomeAssistant) ->
     await entry.runtime_data.async_refresh()
     await hass.async_block_till_done()
     assert not await async_remove_config_entry_device(hass, entry, device)
+
+
+async def test_removing_the_entry_signs_out(hass: HomeAssistant) -> None:
+    """Deleting the integration revokes the Coway sign-in."""
+    entry, _ = await setup_coway_integration(hass)
+
+    with patch("custom_components.ha_coway.coordinator.CowayDeviceFlow") as flow_class:
+        flow_class.return_value.revoke = AsyncMock(return_value=True)
+        await hass.config_entries.async_remove(entry.entry_id)
+        await hass.async_block_till_done()
+
+    assert flow_class.call_args.args == (MOCK_CLIENT_ID,)
+    revoked = flow_class.return_value.revoke.await_args.args[0]
+    assert revoked.refresh_token == "ref-1"
+
+
+async def test_removing_a_password_entry_does_not_fail(hass: HomeAssistant) -> None:
+    """An entry that never signed in with Coway ID has nothing to revoke."""
+    entry = MockConfigEntry(domain=DOMAIN, data=MOCK_PASSWORD_ENTRY_DATA, version=3)
+    entry.add_to_hass(hass)
+
+    with patch("custom_components.ha_coway.coordinator.CowayDeviceFlow") as flow_class:
+        await hass.config_entries.async_remove(entry.entry_id)
+        await hass.async_block_till_done()
+
+    flow_class.return_value.revoke.assert_not_called()
+    assert hass.config_entries.async_get_entry(entry.entry_id) is None

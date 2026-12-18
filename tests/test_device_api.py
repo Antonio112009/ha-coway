@@ -64,7 +64,7 @@ async def test_device_commands_use_latest_snapshot(
     await entry.runtime_data.async_refresh()
 
     # Exercise the real collection, capability checks and wire encoding offline.
-    api = CowayClient("user", "password", timezone="UTC")
+    api = CowayClient(AsyncMock(return_value="acc-1"), timezone="UTC")
     api._control_purifier = AsyncMock(return_value={"code": "S1000"})
     client.devices.for_state.side_effect = api.devices.for_state
     entity_id = f"{domain}.bedroom" + (f"_{entity}" if entity else "")

@@ -51,7 +51,6 @@ class CowayEntity(CoordinatorEntity[CowayDataUpdateCoordinator]):
                 or purifier.device_attr.model_code
             ),
             name=purifier.device_attr.name,
-            sw_version=purifier.mcu_version,
         )
 
     @property

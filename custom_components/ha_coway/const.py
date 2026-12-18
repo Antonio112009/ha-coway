@@ -4,7 +4,19 @@ from homeassistant.const import Platform
 
 DOMAIN = "ha_coway"
 
-CONF_SKIP_PASSWORD_CHANGE = "skip_password_change"  # noqa: S105 — config key, not a secret
+# Coway issues one client id per application for the Coway ID device flow.
+# The production id goes here once Coway has issued it. While it is empty,
+# the setup form asks for a client id, which is how a development id is used
+# without ever putting it into the repository.
+CLIENT_ID = ""
+# Shown to the user on Coway's approval screen.
+DEVICE_NAME = "Home Assistant Coway"
+
+CONF_CLIENT_ID = "client_id"
+# Stable identifier of this installation's sign-in. Re-using it on a new
+# sign-in updates the existing one instead of taking another account slot.
+CONF_DEVICE_ID = "device_id"
+CONF_TOKENS = "tokens"
 CONF_POLLING_INTERVAL = "polling_interval"
 DEFAULT_POLLING_INTERVAL = 60
 

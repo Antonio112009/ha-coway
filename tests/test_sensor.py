@@ -57,52 +57,10 @@ def test_standard_model_uses_pre_and_max2_filters() -> None:
     assert "charcoal_filter" not in translation_keys
 
 
-def test_250s_uses_inverted_lux() -> None:
-    """250S model uses inverted lux sensor (1022 - reading)."""
-    purifier = make_purifier(
-        model="Airmega 250S",
-        model_code="250S",
-        product_name="Airmega 250S",
-        lux_sensor=300,
-    )
-    descs = _get_sensor_descriptions(purifier)
-    lux_desc = next(d for d in descs if d.key == "lux")
-    # Inverted: 1022 - 300 = 722
-    assert lux_desc.value_fn(purifier) == 722
-
-
-def test_standard_model_uses_direct_lux() -> None:
-    """Non-250S models use direct lux reading."""
-    purifier = make_purifier(lux_sensor=300)
-    descs = _get_sensor_descriptions(purifier)
-    lux_desc = next(d for d in descs if d.key == "lux")
-    assert lux_desc.value_fn(purifier) == 300
-
-
-def test_inverted_lux_clamps_to_zero() -> None:
-    """Inverted lux never goes below zero."""
-    purifier = make_purifier(
-        model="Airmega 250S",
-        model_code="250S",
-        product_name="Airmega 250S",
-        lux_sensor=2000,
-    )
-    descs = _get_sensor_descriptions(purifier)
-    lux_desc = next(d for d in descs if d.key == "lux")
-    assert lux_desc.value_fn(purifier) == 0
-
-
-def test_inverted_lux_none_value() -> None:
-    """Inverted lux returns None when sensor is None."""
-    purifier = make_purifier(
-        model="Airmega 250S",
-        model_code="250S",
-        product_name="Airmega 250S",
-        lux_sensor=None,
-    )
-    descs = _get_sensor_descriptions(purifier)
-    lux_desc = next(d for d in descs if d.key == "lux")
-    assert lux_desc.value_fn(purifier) is None
+def test_no_illuminance_sensor() -> None:
+    """The illuminance reading is not available with the Coway ID sign-in."""
+    descs = _get_sensor_descriptions(make_purifier())
+    assert "lux" not in [d.key for d in descs]
 
 
 def test_common_descriptions_always_present() -> None:

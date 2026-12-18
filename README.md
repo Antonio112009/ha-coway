@@ -56,18 +56,28 @@ This integration adds your Coway purifiers as Home Assistant devices, with suppo
   </tr>
 </table>
 
-## Upgrading from 1.5
+## Upgrading to 2.0
 
-Home Assistant installs [pycoway 4.1.0](https://pypi.org/project/pycoway/4.1.0/)
-automatically when you update the integration and restart. Keep your existing
-Coway entry, entity IDs and automations. You do not need to pair the purifiers
-again. Only standalone Python scripts that call pycoway directly need the
-[4.0 API migration guide](https://github.com/Antonio112009/pycoway/blob/v4.0.0/README.md#migrating-from-3x-to-40).
+Coway replaced the password login for integrations with a sign-in that you
+approve on your phone or in a browser. Version 2.0 uses it.
+
+- **Sign in once after the update.** Home Assistant shows a **Sign in to
+  Coway again** prompt. Follow it, approve the request, and the integration
+  continues with your existing devices, entity IDs and automations.
+- **Your password is no longer stored.** The saved username and password are
+  removed from Home Assistant when you sign in.
+- **Two values are gone.** Coway does not provide the purifier's firmware
+  version or the light sensor reading to this sign-in, so the **Illuminance**
+  sensor and the firmware version on the device page are removed.
+
+Home Assistant installs [pycoway 5.0.0](https://pypi.org/project/pycoway/5.0.0/)
+automatically when you update the integration and restart.
 
 ## Requirements
 
 - Home Assistant 2026.12 or newer
 - A Coway account that can sign in to the IoCare+ app
+- A phone or a browser to approve the sign-in
 - At least one purifier already registered in IoCare+
 
 > [!NOTE]
@@ -100,18 +110,19 @@ You can also use the [HACS repository link](https://my.home-assistant.io/redirec
 
 Or manually: go to **Settings** > **Devices & Services** > **Add Integration** and search for **Coway**.
 
-During setup, you will be asked for:
+Setup signs you in with Coway ID. You never type your Coway password into
+Home Assistant:
 
-- Your Coway username
-- Your Coway password
-- Whether to enable **Skip password change prompt** (enabled by default)
+1. Home Assistant shows a link and a short code.
+2. Open the link on your phone or in a browser and sign in to Coway.
+3. Check that the page shows the same code, then approve the request.
+4. Home Assistant continues by itself and adds your purifiers.
 
-<p align="center">
-  <img src="https://raw.githubusercontent.com/Antonio112009/ha-coway/main/docs/images/setup.png" alt="Coway Account setup form with username, password and the Skip password change prompt checkbox" width="420">
-</p>
+The code is valid for a limited time. If it runs out, start the setup again.
 
-> [!CAUTION]
-> Coway may prompt you to change your password if it hasn't been updated in a while. During setup, you can select **Skip password change** to bypass this. If you don't skip, you'll need to update your password in the IoCare+ app first, then re-authenticate the integration in Home Assistant.
+> [!NOTE]
+> Coway allows up to five sign-ins of this integration per account. Deleting
+> the integration in Home Assistant signs it out and frees one.
 
 After setup, you can adjust the polling interval from **Settings** > **Devices & Services** > **Coway** > **Configure**. The default is `60` seconds, and the allowed range is `30` to `600` seconds.
 
@@ -119,11 +130,11 @@ After setup, you can adjust the polling interval from **Settings** > **Devices &
   <img src="https://raw.githubusercontent.com/Antonio112009/ha-coway/main/docs/images/options.png" alt="Coway options dialog with the polling interval set to 60 seconds" width="420">
 </p>
 
-To change the password, the username, or the password-change setting later, use **Reconfigure** from the integration menu. Purifiers added to your Coway account later appear on the next poll without a reload, and a purifier that is no longer in your account can be deleted from its device page.
+To sign in again, or to move the integration to another Coway account, use **Reconfigure** from the integration menu. Purifiers added to your Coway account later appear on the next poll without a reload, and a purifier that is no longer in your account can be deleted from its device page.
 
 ## Removing the integration
 
-1. Go to **Settings** > **Devices & Services** > **Coway**, open the integration menu and select **Delete**.
+1. Go to **Settings** > **Devices & Services** > **Coway**, open the integration menu and select **Delete**. This also signs Home Assistant out of your Coway account.
 2. If you installed it from the Marketplace or HACS, uninstall Coway there as well. For a manual installation, delete `config/custom_components/ha_coway`.
 3. Restart Home Assistant.
 
@@ -136,7 +147,7 @@ Each purifier is exposed as a device in Home Assistant. The exact entity set dep
 | `Fan` | The purifier itself, named after the device, with power, speed control, and preset modes |
 | `Select` | `Off timer`, `Smart mode sensitivity`, `Pre-filter wash frequency`, `Light mode` |
 | `Switch` | `Light`, `Button lock` |
-| `Sensor` | `Indoor air quality`, `Air quality index`, `PM2.5`, `PM10`, `CO2`, `VOC`, `Illuminance`, filter-life sensors, `Timer remaining` |
+| `Sensor` | `Indoor air quality`, `Air quality index`, `PM2.5`, `PM10`, `CO2`, `VOC`, filter-life sensors, `Timer remaining` |
 | `Binary sensor` | `Network` |
 
 ### Supported models
@@ -194,11 +205,12 @@ cards:
 
 ## Troubleshooting
 
-### Authentication fails
+### Sign-in fails
 
-- Confirm the same username and password work in the IoCare+ app.
-- If Coway is forcing a password rotation, enable **Skip password change prompt** during setup or update the password in the app first.
-- If authentication stops working later, use **Reconfigure** from the integration menu or follow the re-authentication prompt in Home Assistant.
+- Confirm that you can sign in to the IoCare+ app with the same account.
+- Approve the request before the code runs out, and check that the code on the Coway page matches the one in Home Assistant.
+- If Home Assistant later asks you to sign in again, follow the prompt. This happens when the sign-in has expired, was removed from the account, or was replaced by a newer one.
+- When you sign in again, use the same Coway account. To switch accounts, use **Reconfigure**.
 
 ### Some entities are missing
 
@@ -221,7 +233,7 @@ continue to update.
 
 If you find a bug or a device-specific incompatibility, open an issue on [GitHub](https://github.com/Antonio112009/ha-coway/issues).
 
-If possible, attach Home Assistant diagnostics for the Coway integration with the report. This integration supports diagnostics export, and sensitive fields such as your username, password, and device identifiers are redacted automatically.
+If possible, attach Home Assistant diagnostics for the Coway integration with the report. This integration supports diagnostics export, and sensitive fields such as your sign-in tokens and device identifiers are redacted automatically.
 
 To download diagnostics in Home Assistant, open `Settings > Devices & Services > Coway`, then use the integration menu to download diagnostics before filing the issue.
 

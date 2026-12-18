@@ -11,6 +11,7 @@ from custom_components.ha_coway.const import DOMAIN
 from custom_components.ha_coway.diagnostics import async_get_config_entry_diagnostics
 
 from .conftest import (
+    MOCK_CLIENT_ID,
     MOCK_ENTRY_DATA,
     make_purifier,
     make_purifier_data,
@@ -36,9 +37,12 @@ async def test_diagnostics_redacts_sensitive_data(
 
     # Verify sensitive entry data is redacted
     entry_data = diagnostics["entry"]["data"]
-    assert entry_data["username"] == "**REDACTED**"
-    assert entry_data["password"] == "**REDACTED**"
-    assert "private-token" not in str(diagnostics)
+    assert entry_data["tokens"] == "**REDACTED**"
+    assert entry_data["client_id"] == "**REDACTED**"
+    assert entry_data["device_id"] == "**REDACTED**"
+    text = str(diagnostics)
+    for secret in ("private-token", "acc-1", "ref-1", MOCK_CLIENT_ID, "signature"):
+        assert secret not in text
 
     # Verify purifier data is present
     assert "purifiers" in diagnostics

@@ -19,6 +19,9 @@ CONF_DEVICE_ID = "device_id"
 CONF_TOKENS = "tokens"
 CONF_POLLING_INTERVAL = "polling_interval"
 DEFAULT_POLLING_INTERVAL = 60
+# Coway asks integrations to poll a purifier at most once a minute.
+MIN_POLLING_INTERVAL = 60
+MAX_POLLING_INTERVAL = 600
 
 # Delay (seconds) after a command before polling cloud for updated state.
 # 3s gives the Coway cloud time to receive the device ack before we re-fetch.

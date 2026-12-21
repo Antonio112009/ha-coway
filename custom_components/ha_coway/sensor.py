@@ -117,21 +117,6 @@ COMMON_DESCRIPTIONS: tuple[CowaySensorEntityDescription, ...] = (
         state_class=SensorStateClass.MEASUREMENT,
         value_fn=lambda p: p.carbon_dioxide,
     ),
-    # Coway reports VOC as a unitless level index (``VOCs_IDX``), not a
-    # concentration, so no VOC device class: those require µg/m³ or ppb.
-    CowaySensorEntityDescription(
-        key="voc",
-        translation_key="voc",
-        state_class=SensorStateClass.MEASUREMENT,
-        value_fn=lambda p: p.volatile_organic_compounds,
-    ),
-    CowaySensorEntityDescription(
-        key="aqi",
-        translation_key="aqi",
-        device_class=SensorDeviceClass.AQI,
-        state_class=SensorStateClass.MEASUREMENT,
-        value_fn=lambda p: p.air_quality_index,
-    ),
     CowaySensorEntityDescription(
         key="odor_filter",
         translation_key="odor_filter",
@@ -165,16 +150,15 @@ def _get_sensor_descriptions(
 ) -> list[CowaySensorEntityDescription]:
     """Build model-specific sensor descriptions for a purifier."""
     code = purifier.device_attr.code
-    product_name = purifier.device_attr.product_name
     is_uk_eu_ap = code in AP_1512HHS_UK_EU_CODES
 
     descriptions: list[CowaySensorEntityDescription] = []
 
-    # PM2.5 — exclude for generic AIRMEGA models (no dedicated PM2.5 sensor)
-    if product_name != "AIRMEGA":
-        descriptions.append(PM2_5_DESCRIPTION)
-
-    descriptions.append(PM10_DESCRIPTION)
+    # On some models the particle sensor reports relative values, not
+    # concentrations. Coway asks to show only the grade for them, which is
+    # the indoor air quality sensor below.
+    if not purifier.capabilities.particle_grade_only:
+        descriptions.extend((PM2_5_DESCRIPTION, PM10_DESCRIPTION))
 
     # Pre-filter / Charcoal filter
     descriptions.append(

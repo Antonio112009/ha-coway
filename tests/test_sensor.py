@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import pytest
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.icon import async_get_icons
 
 from custom_components.ha_coway.const import DOMAIN
 from custom_components.ha_coway.sensor import (
@@ -20,20 +19,23 @@ SENSOR_PREFIX = "sensor.living_room_purifier"
 # ── _get_sensor_descriptions unit tests ───────────────────────────────
 
 
-def test_standard_model_includes_pm25() -> None:
-    """Standard model with a real product_name includes PM2.5 sensor."""
-    purifier = make_purifier()
-    descs = _get_sensor_descriptions(purifier)
-    keys = [d.key for d in descs]
+def test_concentration_model_has_particle_sensors() -> None:
+    """A model that reports real concentrations gets PM2.5 and PM10."""
+    keys = [d.key for d in _get_sensor_descriptions(make_purifier())]
     assert "pm2_5" in keys
+    assert "pm10" in keys
 
 
-def test_generic_airmega_excludes_pm25() -> None:
-    """Generic AIRMEGA product_name excludes PM2.5 sensor."""
-    purifier = make_purifier(product_name="AIRMEGA")
-    descs = _get_sensor_descriptions(purifier)
-    keys = [d.key for d in descs]
+@pytest.mark.parametrize(
+    "model_code", ["AP-2015E", "AP-1515G", "AP-1512HHS", "AP-1519P"]
+)
+def test_grade_only_model_has_no_particle_sensors(model_code: str) -> None:
+    """Relative particle readings are never shown; the grade sensor remains."""
+    purifier = make_purifier(model=None, model_code=model_code)
+    keys = [d.key for d in _get_sensor_descriptions(purifier)]
     assert "pm2_5" not in keys
+    assert "pm10" not in keys
+    assert "indoor_aq" in keys
 
 
 def test_uk_eu_uses_charcoal_and_hepa_filters() -> None:
@@ -64,14 +66,12 @@ def test_no_illuminance_sensor() -> None:
 
 
 def test_common_descriptions_always_present() -> None:
-    """CO2, VOC, AQI, odor_filter, timer_remaining, indoor_aq are always included."""
+    """CO2, odor_filter, timer_remaining and indoor_aq are always included."""
     purifier = make_purifier()
     descs = _get_sensor_descriptions(purifier)
     keys = {d.key for d in descs}
     for expected in (
         "co2",
-        "voc",
-        "aqi",
         "odor_filter",
         "timer_remaining",
         "indoor_aq",
@@ -105,8 +105,6 @@ def test_sensor_value_functions_return_correct_data() -> None:
         particulate_matter_2_5=42,
         particulate_matter_10=88,
         carbon_dioxide=600,
-        volatile_organic_compounds=150,
-        air_quality_index=75,
         pre_filter_pct=60,
         max2_pct=80,
         odor_filter_pct=55,
@@ -119,8 +117,6 @@ def test_sensor_value_functions_return_correct_data() -> None:
     assert values["pm2_5"] == 42
     assert values["pm10"] == 88
     assert values["co2"] == 600
-    assert values["voc"] == 150
-    assert values["aqi"] == 75
     assert values["pre_filter"] == 60
     assert values["max2_filter"] == 80
     assert values["odor_filter"] == 55
@@ -219,19 +215,36 @@ async def test_indoor_aq_enum_value(hass: HomeAssistant) -> None:
     assert state.state == "unhealthy"
 
 
-async def test_voc_is_unitless_level(hass: HomeAssistant) -> None:
-    """VOC is a Coway level index: no unit or device class, molecule icon.
+async def test_particle_sensors_of_a_grade_only_model_are_removed(
+    hass: HomeAssistant,
+) -> None:
+    """Sensors created before Coway's rule are removed, with VOC and AQI."""
+    from homeassistant.helpers import entity_registry as er
+    from pytest_homeassistant.common import MockConfigEntry
 
-    Translated icons are resolved by the frontend, so the icon is checked
-    through the loaded icon translations rather than the state attributes.
-    """
-    await setup_coway_integration(hass, make_purifier_data(make_purifier()))
+    from .conftest import MOCK_ENTRY_DATA
 
-    state = hass.states.get("sensor.living_room_purifier_voc")
-    assert state is not None
-    assert state.state == "100"
-    assert "unit_of_measurement" not in state.attributes
-    assert "device_class" not in state.attributes
+    entry = MockConfigEntry(domain=DOMAIN, data=MOCK_ENTRY_DATA, version=3)
+    entry.add_to_hass(hass)
+    ent_reg = er.async_get(hass)
+    old = [
+        ent_reg.async_get_or_create(
+            "sensor", DOMAIN, f"ABC123_{key}", config_entry=entry
+        ).entity_id
+        for key in ("pm10", "pm2_5", "voc", "aqi")
+    ]
+    kept = ent_reg.async_get_or_create(
+        "sensor", DOMAIN, "ABC123_indoor_aq", config_entry=entry
+    ).entity_id
 
-    icons = await async_get_icons(hass, "entity", {DOMAIN})
-    assert icons[DOMAIN]["sensor"]["voc"]["default"] == "mdi:molecule"
+    purifier = make_purifier(
+        model=None,
+        model_code="AP-2015E",
+        particulate_matter_2_5=None,
+        particulate_matter_10=None,
+    )
+    await setup_coway_integration(hass, make_purifier_data(purifier), entry=entry)
+
+    assert [ent_reg.async_get(entity_id) for entity_id in old] == [None] * 4
+    assert ent_reg.async_get(kept) is not None
+    assert hass.states.get(kept).state == "good"

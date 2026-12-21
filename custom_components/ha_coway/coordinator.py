@@ -35,6 +35,7 @@ from .const import (
     DEFAULT_POLLING_INTERVAL,
     DEVICE_NAME,
     DOMAIN,
+    MIN_POLLING_INTERVAL,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -105,8 +106,10 @@ class CowayDataUpdateCoordinator(DataUpdateCoordinator[PurifierData]):
 
     def __init__(self, hass: HomeAssistant, entry: CowayConfigEntry) -> None:
         """Initialize the coordinator."""
-        polling_interval = entry.options.get(
-            CONF_POLLING_INTERVAL, DEFAULT_POLLING_INTERVAL
+        # Intervals under a minute were allowed before Coway set the limit.
+        polling_interval = max(
+            entry.options.get(CONF_POLLING_INTERVAL, DEFAULT_POLLING_INTERVAL),
+            MIN_POLLING_INTERVAL,
         )
         super().__init__(
             hass,

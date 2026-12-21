@@ -41,7 +41,7 @@
           "polling_interval": "Polling interval (seconds)"
         },
         "data_description": {
-          "polling_interval": "How often to poll the Coway API for updates. Lower values give faster updates but increase API load. Default is 60 seconds."
+          "polling_interval": "How often to ask Coway for updates, from 60 to 600 seconds. Coway allows one request per purifier per minute, and purifiers report their state less often than that."
         }
       }
     }
@@ -82,12 +82,6 @@
       },
       "co2": {
         "name": "CO₂"
-      },
-      "voc": {
-        "name": "VOC"
-      },
-      "aqi": {
-        "name": "Air quality index"
       },
       "pre_filter": {
         "name": "Pre-filter"

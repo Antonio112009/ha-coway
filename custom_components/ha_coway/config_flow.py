@@ -44,6 +44,8 @@ from .const import (
     DEFAULT_POLLING_INTERVAL,
     DEVICE_NAME,
     DOMAIN,
+    MAX_POLLING_INTERVAL,
+    MIN_POLLING_INTERVAL,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -69,10 +71,16 @@ class CowayOptionsFlowHandler(OptionsFlowWithReload):
                 {
                     vol.Optional(
                         CONF_POLLING_INTERVAL,
-                        default=self.config_entry.options.get(
-                            CONF_POLLING_INTERVAL, DEFAULT_POLLING_INTERVAL
+                        default=max(
+                            self.config_entry.options.get(
+                                CONF_POLLING_INTERVAL, DEFAULT_POLLING_INTERVAL
+                            ),
+                            MIN_POLLING_INTERVAL,
                         ),
-                    ): vol.All(int, vol.Range(min=30, max=600)),
+                    ): vol.All(
+                        int,
+                        vol.Range(min=MIN_POLLING_INTERVAL, max=MAX_POLLING_INTERVAL),
+                    ),
                 }
             ),
         )

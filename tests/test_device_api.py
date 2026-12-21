@@ -51,7 +51,6 @@ async def test_device_commands_use_latest_snapshot(
         name="Bedroom",
         model="250S",
         model_code="250S",
-        product_name="250S",
         fan_speed=9,
     )
     entry, client = await setup_coway_integration(

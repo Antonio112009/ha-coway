@@ -327,3 +327,19 @@ async def test_rate_limit_defers_refresh(
     with pytest.raises(UpdateFailed) as err:
         await coordinator._async_update_data()
     assert err.value.retry_after == expected
+
+
+async def test_polling_interval_under_a_minute_is_raised(hass: HomeAssistant) -> None:
+    """An interval stored before Coway's one-minute limit is raised to it."""
+    entry = MockConfigEntry(
+        domain=DOMAIN, data=MOCK_ENTRY_DATA, options={"polling_interval": 30}
+    )
+    entry.add_to_hass(hass)
+
+    with (
+        patch("custom_components.ha_coway.coordinator.CowayClient"),
+        patch("custom_components.ha_coway.coordinator.CowayDeviceFlow"),
+    ):
+        coordinator = CowayDataUpdateCoordinator(hass, entry)
+
+    assert coordinator.update_interval.total_seconds() == 60

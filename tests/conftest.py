@@ -75,11 +75,10 @@ MOCK_USER_INPUT = {CONF_CLIENT_ID: MOCK_CLIENT_ID}
 def make_purifier(
     *,
     device_id: str = "ABC123",
-    model: str = "AIRMEGA AP-1512HHS",
-    model_code: str = "AP-1512HHS",
+    model: str = "AIRMEGA AP-1234X",
+    model_code: str = "AP-1234X",
     code: str = "100100",
     name: str = "Living Room Purifier",
-    product_name: str = "AIRMEGA AP-1512HHS",
     **overrides,
 ) -> CowayPurifier:
     """Create a CowayPurifier with sane defaults and optional field overrides."""
@@ -103,8 +102,6 @@ def make_purifier(
         particulate_matter_2_5=15,
         particulate_matter_10=25,
         carbon_dioxide=450,
-        volatile_organic_compounds=100,
-        air_quality_index=50,
         pre_filter_change_frequency=2,
         smart_mode_sensitivity=1,
         filters=None,
@@ -116,7 +113,6 @@ def make_purifier(
         model_code=model_code,
         code=code,
         name=name,
-        product_name=product_name,
         place_id="place_001",
     )
     return CowayPurifier(device_attr=device_attr, **defaults)
@@ -148,13 +144,16 @@ def _client_for_data(data: PurifierData) -> AsyncMock:
 async def setup_coway_integration(
     hass: HomeAssistant,
     purifier_data: PurifierData | None = None,
+    *,
+    entry: MockConfigEntry | None = None,
 ) -> tuple[MockConfigEntry, AsyncMock]:
     """Set up the Coway integration and return (entry, mock_client)."""
     if purifier_data is None:
         purifier_data = mock_purifier_data()
 
-    entry = MockConfigEntry(domain=DOMAIN, data=MOCK_ENTRY_DATA)
-    entry.add_to_hass(hass)
+    if entry is None:
+        entry = MockConfigEntry(domain=DOMAIN, data=MOCK_ENTRY_DATA)
+        entry.add_to_hass(hass)
 
     with patch(
         "custom_components.ha_coway.coordinator.CowayClient",

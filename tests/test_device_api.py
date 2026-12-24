@@ -37,7 +37,7 @@ from .conftest import make_purifier, make_purifier_data, setup_coway_integration
             "",
             {"preset_mode": "auto_eco"},
             CommandCode.MODE,
-            "6",
+            "1",
         ),
     ],
 )

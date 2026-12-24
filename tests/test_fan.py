@@ -372,8 +372,8 @@ async def test_set_preset_eco_calls_api(hass: HomeAssistant) -> None:
     mock_client.devices.for_state.return_value.set_mode.assert_awaited_once_with("eco")
 
 
-async def test_set_preset_auto_eco_calls_eco_api(hass: HomeAssistant) -> None:
-    """Setting preset 'auto_eco' calls set_mode("eco") (same API as eco)."""
+async def test_set_preset_auto_eco_sends_auto(hass: HomeAssistant) -> None:
+    """The purifier enters eco from auto mode, so 'auto_eco' sends auto."""
     data = make_purifier_data(
         make_purifier(
             model="Airmega 400S",
@@ -391,7 +391,28 @@ async def test_set_preset_auto_eco_calls_eco_api(hass: HomeAssistant) -> None:
         blocking=True,
     )
 
-    mock_client.devices.for_state.return_value.set_mode.assert_awaited_once_with("eco")
+    mock_client.devices.for_state.return_value.set_mode.assert_awaited_once_with("auto")
+
+
+@pytest.mark.parametrize(
+    ("state", "preset", "percentage"),
+    [
+        ({"night_mode": True, "fan_speed": 0}, "night", 0),
+        ({"rapid_mode": True, "fan_speed": 5}, "rapid", 0),
+        ({"eco_mode": True, "fan_speed": 1}, "eco", 33),
+    ],
+)
+async def test_450s_modes(
+    hass: HomeAssistant, state: dict, preset: str, percentage: int
+) -> None:
+    """The 450S offers Turbo and a selectable eco."""
+    data = make_purifier_data(make_purifier(model=None, model_code="AP-2524C", **state))
+    await setup_coway_integration(hass, data)
+
+    attributes = hass.states.get(ENTITY_ID).attributes
+    assert attributes["preset_modes"] == ["auto", "night", "rapid", "eco"]
+    assert attributes["preset_mode"] == preset
+    assert attributes["percentage"] == percentage
 
 
 async def test_set_preset_night_calls_api(hass: HomeAssistant) -> None:

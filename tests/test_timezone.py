@@ -15,7 +15,7 @@ from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.ha_coway.const import DOMAIN
 
-from .conftest import MOCK_ENTRY_DATA, MOCK_USER_INPUT, mock_purifier_data
+from .conftest import MOCK_ENTRY_DATA, mock_purifier_data
 
 
 async def test_coordinator_passes_ha_timezone(hass: HomeAssistant) -> None:
@@ -47,9 +47,8 @@ async def test_config_flow_passes_ha_timezone(
         result = await hass.config_entries.flow.async_init(
             DOMAIN, context={"source": SOURCE_USER}
         )
-        result = await hass.config_entries.flow.async_configure(
-            result["flow_id"], user_input=MOCK_USER_INPUT
-        )
+        if result["type"] is FlowResultType.SHOW_PROGRESS_DONE:
+            result = await hass.config_entries.flow.async_configure(result["flow_id"])
         assert result["type"] is FlowResultType.CREATE_ENTRY
 
     assert client_class.call_args.kwargs["timezone"] == "Asia/Seoul"

@@ -21,20 +21,18 @@ from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.ha_coway import async_setup_entry as _real_setup_entry
 from custom_components.ha_coway.const import (
-    CONF_CLIENT_ID,
+    CLIENT_ID,
     CONF_DEVICE_ID,
     CONF_TOKENS,
     DOMAIN,
 )
 
 from .conftest import (
-    MOCK_CLIENT_ID,
     MOCK_DEVICE_ID,
     MOCK_EMAIL,
     MOCK_ENTRY_DATA,
     MOCK_PASSWORD_ENTRY_DATA,
     MOCK_SUBJECT,
-    MOCK_USER_INPUT,
     make_tokens,
 )
 
@@ -42,14 +40,9 @@ pytestmark = pytest.mark.usefixtures("mock_setup_entry")
 
 
 async def _start(hass: HomeAssistant) -> dict:
-    """Start a user flow and submit the client id."""
-    result = await hass.config_entries.flow.async_init(
+    """Start a user flow, which goes straight to the sign-in code."""
+    return await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": SOURCE_USER}
-    )
-    assert result["type"] is FlowResultType.FORM
-    assert result["step_id"] == "user"
-    return await hass.config_entries.flow.async_configure(
-        result["flow_id"], user_input=MOCK_USER_INPUT
     )
 
 
@@ -91,11 +84,11 @@ async def test_full_user_flow(
     assert result["result"].unique_id == MOCK_SUBJECT
     assert result["result"].version == 3
     data = result["data"]
-    assert data[CONF_CLIENT_ID] == MOCK_CLIENT_ID
+    assert set(data) == {CONF_DEVICE_ID, CONF_TOKENS}
     assert data[CONF_TOKENS] == mock_device_flow.tokens.as_dict()
     # A fresh installation id, passed to Coway and stored for later sign-ins.
     kwargs = mock_device_flow.cls.call_args.kwargs
-    assert mock_device_flow.cls.call_args.args == (MOCK_CLIENT_ID,)
+    assert mock_device_flow.cls.call_args.args == (CLIENT_ID,)
     assert kwargs["device_id"] == data[CONF_DEVICE_ID]
     assert kwargs["device_name"] == "Home Assistant Coway"
     mock_coway_client.login.assert_awaited_once()
@@ -152,36 +145,6 @@ async def test_closing_the_flow_stops_the_wait(
     await asyncio.sleep(0)
 
     assert cancelled.is_set()
-
-
-async def test_empty_client_id_is_refused(hass: HomeAssistant) -> None:
-    """A blank client id keeps the form open."""
-    result = await hass.config_entries.flow.async_init(
-        DOMAIN, context={"source": SOURCE_USER}
-    )
-    result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], user_input={CONF_CLIENT_ID: "   "}
-    )
-    assert result["type"] is FlowResultType.FORM
-    assert result["errors"] == {"base": "client_id_required"}
-
-
-async def test_built_in_client_id_skips_the_form(
-    hass: HomeAssistant,
-    mock_coway_client: AsyncMock,
-    mock_device_flow: AsyncMock,
-) -> None:
-    """With a built-in client id the flow starts with the code."""
-    with patch("custom_components.ha_coway.config_flow.CLIENT_ID", "built-in-id"):
-        result = await hass.config_entries.flow.async_init(
-            DOMAIN, context={"source": SOURCE_USER}
-        )
-        result = await _finish(hass, result)
-
-    assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert mock_device_flow.cls.call_args.args == ("built-in-id",)
-    # The built-in id is not copied into the entry.
-    assert CONF_CLIENT_ID not in result["data"]
 
 
 @pytest.mark.parametrize(
@@ -306,7 +269,7 @@ async def test_reauth_keeps_the_installation_id(
     mock_coway_client: AsyncMock,
     mock_device_flow: AsyncMock,
 ) -> None:
-    """Signing in again reuses the client id and installation id."""
+    """Signing in again reuses the installation id."""
     entry = MockConfigEntry(
         domain=DOMAIN, data=MOCK_ENTRY_DATA, unique_id=MOCK_SUBJECT, version=3
     )
@@ -318,30 +281,11 @@ async def test_reauth_keeps_the_installation_id(
 
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "reauth_successful"
-    assert mock_device_flow.cls.call_args.args == (MOCK_CLIENT_ID,)
+    assert mock_device_flow.cls.call_args.args == (CLIENT_ID,)
     assert mock_device_flow.cls.call_args.kwargs["device_id"] == MOCK_DEVICE_ID
     assert entry.data[CONF_DEVICE_ID] == MOCK_DEVICE_ID
     assert entry.data[CONF_TOKENS]["refresh_token"] == "ref-2"
     assert entry.unique_id == MOCK_SUBJECT
-
-
-async def test_reauth_with_a_built_in_client_id(
-    hass: HomeAssistant,
-    mock_coway_client: AsyncMock,
-    mock_device_flow: AsyncMock,
-) -> None:
-    """A password entry needs no client id once one is built in."""
-    entry = MockConfigEntry(
-        domain=DOMAIN, data=MOCK_PASSWORD_ENTRY_DATA, unique_id=MOCK_EMAIL, version=3
-    )
-    entry.add_to_hass(hass)
-
-    with patch("custom_components.ha_coway.config_flow.CLIENT_ID", "built-in-id"):
-        result = await _confirm_reauth(hass, entry)
-        result = await _finish(hass, result)
-
-    assert result["type"] is FlowResultType.ABORT
-    assert result["reason"] == "reauth_successful"
 
 
 async def test_reauth_moves_a_password_entry_to_the_device_flow(
@@ -359,17 +303,13 @@ async def test_reauth_moves_a_password_entry_to_the_device_flow(
     )
     entry.add_to_hass(hass)
 
-    result = await entry.start_reauth_flow(hass)
-    assert result["step_id"] == "user"
-    result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], user_input=MOCK_USER_INPUT
-    )
+    result = await _confirm_reauth(hass, entry)
     result = await _finish(hass, result)
 
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "reauth_successful"
     assert entry.unique_id == MOCK_SUBJECT
-    assert set(entry.data) == {CONF_CLIENT_ID, CONF_DEVICE_ID, CONF_TOKENS}
+    assert set(entry.data) == {CONF_DEVICE_ID, CONF_TOKENS}
     assert "password" not in entry.data
 
 
@@ -408,10 +348,7 @@ async def test_reauth_of_a_password_entry_onto_a_configured_account_aborts(
     )
     old.add_to_hass(hass)
 
-    result = await old.start_reauth_flow(hass)
-    result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], user_input=MOCK_USER_INPUT
-    )
+    result = await _confirm_reauth(hass, old)
     result = await _finish(hass, result)
 
     assert result["type"] is FlowResultType.ABORT
@@ -512,7 +449,7 @@ async def test_options_flow(hass: HomeAssistant) -> None:
 
 
 def test_every_flow_text_is_translated() -> None:
-    """Each abort reason, error and progress action has a text in both files."""
+    """Each abort reason and progress action has a text in both files."""
     import json
     import re
     from pathlib import Path
@@ -526,7 +463,6 @@ def test_every_flow_text_is_translated() -> None:
     for name in ("strings.json", "translations/en.json"):
         config = json.loads((component / name).read_text())["config"]
         assert reasons <= set(config["abort"]), name
-        assert "client_id_required" in config["error"], name
         progress = config["progress"]["wait_for_approval"]
         assert "{url}" in progress and "{code}" in progress, name
-        assert {"user", "reauth_confirm"} <= set(config["step"]), name
+        assert "reauth_confirm" in config["step"], name

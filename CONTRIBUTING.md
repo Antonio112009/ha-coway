@@ -30,7 +30,5 @@ errors and delayed refreshes. Pass typed values such as `set_speed(2)` and
 - Check HACS validation and hassfest on the release commit. After publishing,
   verify the Marketplace link and submit the released version for catalog
   review at https://contributors.home-assistant.io/marketplace/guides/catalog/.
-- Keep password login until Coway supplies its integration guide. Confirm
-  the grant, public client registration, scopes and token lifecycle before
-  switching flows. Reauthenticate the same account and remove password fields
-  only after successful migration.
+- Before publishing 2.0, confirm that the status, connection and air quality
+  endpoints answer with the production client id and that control is enabled.

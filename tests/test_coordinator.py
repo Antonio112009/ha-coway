@@ -19,14 +19,20 @@ from pycoway import (
 )
 from pytest_homeassistant.common import MockConfigEntry
 
-from custom_components.ha_coway.const import CONF_CLIENT_ID, CONF_TOKENS, DOMAIN
+from custom_components.ha_coway.const import (
+    CLIENT_ID,
+    CONF_DEVICE_ID,
+    CONF_TOKENS,
+    DOMAIN,
+)
 from custom_components.ha_coway.coordinator import CowayDataUpdateCoordinator
 
 from .conftest import (
-    MOCK_CLIENT_ID,
     MOCK_DEVICE_ID,
     MOCK_ENTRY_DATA,
     MOCK_PASSWORD_ENTRY_DATA,
+    make_purifier,
+    make_purifier_data,
     make_tokens,
     setup_coway_integration,
 )
@@ -237,7 +243,7 @@ async def test_client_is_built_on_the_stored_sign_in(hass: HomeAssistant) -> Non
     ):
         coordinator = CowayDataUpdateCoordinator(hass, entry)
 
-    assert flow_class.call_args.args == (MOCK_CLIENT_ID,)
+    assert flow_class.call_args.args == (CLIENT_ID,)
     assert flow_class.call_args.kwargs["device_id"] == MOCK_DEVICE_ID
     assert flow_class.call_args.kwargs["device_name"] == "Home Assistant Coway"
     assert client_class.call_args.args == (coordinator.auth,)
@@ -261,7 +267,7 @@ async def test_rotated_tokens_are_saved_without_a_reload(
     await hass.async_block_till_done()
 
     assert entry.data[CONF_TOKENS]["refresh_token"] == "ref-2"
-    assert entry.data[CONF_CLIENT_ID] == MOCK_CLIENT_ID
+    assert entry.data[CONF_DEVICE_ID] == MOCK_DEVICE_ID
     assert entry.state is ConfigEntryState.LOADED
     assert entry.runtime_data is coordinator
     client.login.assert_awaited_once()
@@ -289,6 +295,7 @@ async def test_command_is_serialized_with_polling(
         events.append("poll started")
         await release_poll.wait()
         events.append("poll finished")
+        return make_purifier_data()
 
     async def command():
         events.append("command ran")
@@ -343,3 +350,61 @@ async def test_polling_interval_under_a_minute_is_raised(hass: HomeAssistant) ->
         coordinator = CowayDataUpdateCoordinator(hass, entry)
 
     assert coordinator.update_interval.total_seconds() == 60
+
+
+async def test_running_timer_asks_for_a_report_every_ten_minutes(
+    hass: HomeAssistant,
+) -> None:
+    """Coway allows at most one background report request per ten minutes."""
+    data = make_purifier_data(make_purifier(timer_remaining=60))
+    with patch("custom_components.ha_coway.coordinator.monotonic", return_value=0.0):
+        entry, client = await setup_coway_integration(hass, data)
+    coordinator = entry.runtime_data
+    request = client.devices.for_state.return_value.request_status_report
+
+    for now, expected in ((599, 0), (600, 1), (660, 1), (1199, 1), (1200, 2)):
+        with patch(
+            "custom_components.ha_coway.coordinator.monotonic",
+            return_value=float(now),
+        ):
+            await coordinator.async_refresh()
+        assert request.await_count == expected, now
+
+
+@pytest.mark.parametrize(
+    "state",
+    [
+        {"timer_remaining": 0},
+        {"timer_remaining": None},
+        {"timer_remaining": 60, "network_status": False},
+    ],
+)
+async def test_no_report_is_requested_without_a_running_timer(
+    hass: HomeAssistant, state: dict
+) -> None:
+    """A purifier without a timer, or offline, is left alone."""
+    data = make_purifier_data(make_purifier(**state))
+    entry, client = await setup_coway_integration(hass, data)
+
+    with patch("custom_components.ha_coway.coordinator.monotonic", return_value=1e9):
+        await entry.runtime_data.async_refresh()
+
+    client.devices.for_state.return_value.request_status_report.assert_not_awaited()
+
+
+@pytest.mark.parametrize("error", [CowayError("F1014"), SessionExpired("401")])
+async def test_refused_report_does_not_fail_the_update(
+    hass: HomeAssistant, error: Exception
+) -> None:
+    """A refused report must not lose the poll or start a new sign-in."""
+    data = make_purifier_data(make_purifier(timer_remaining=60))
+    entry, client = await setup_coway_integration(hass, data)
+    request = client.devices.for_state.return_value.request_status_report
+    request.side_effect = error
+
+    with patch("custom_components.ha_coway.coordinator.monotonic", return_value=1e9):
+        await entry.runtime_data.async_refresh()
+
+    request.assert_awaited_once()
+    assert entry.runtime_data.last_update_success
+    assert not hass.config_entries.flow.async_progress_by_handler(DOMAIN)

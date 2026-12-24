@@ -12,10 +12,9 @@ from pytest_homeassistant.common import MockConfigEntry
 from pytest_homeassistant.typing import WebSocketGenerator
 
 from custom_components.ha_coway import async_remove_config_entry_device
-from custom_components.ha_coway.const import DOMAIN
+from custom_components.ha_coway.const import CLIENT_ID, DOMAIN
 
 from .conftest import (
-    MOCK_CLIENT_ID,
     MOCK_ENTRY_DATA,
     MOCK_PASSWORD_ENTRY_DATA,
     make_purifier,
@@ -173,7 +172,7 @@ async def test_removing_the_entry_signs_out(hass: HomeAssistant) -> None:
         await hass.config_entries.async_remove(entry.entry_id)
         await hass.async_block_till_done()
 
-    assert flow_class.call_args.args == (MOCK_CLIENT_ID,)
+    assert flow_class.call_args.args == (CLIENT_ID,)
     revoked = flow_class.return_value.revoke.await_args.args[0]
     assert revoked.refresh_token == "ref-1"
 

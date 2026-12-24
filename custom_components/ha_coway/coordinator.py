@@ -7,6 +7,7 @@ import logging
 from collections.abc import Awaitable, Iterator, Mapping
 from contextlib import contextmanager
 from datetime import timedelta
+from time import monotonic
 from typing import Any
 
 from aiohttp import ClientSession
@@ -28,7 +29,6 @@ from pycoway import (
 
 from .const import (
     CLIENT_ID,
-    CONF_CLIENT_ID,
     CONF_DEVICE_ID,
     CONF_POLLING_INTERVAL,
     CONF_TOKENS,
@@ -36,6 +36,7 @@ from .const import (
     DEVICE_NAME,
     DOMAIN,
     MIN_POLLING_INTERVAL,
+    STATUS_REPORT_INTERVAL,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -85,14 +86,8 @@ def build_device_flow(
     hass: HomeAssistant, data: Mapping[str, Any], session: ClientSession
 ) -> CowayDeviceFlow:
     """Create the Coway ID client for an entry."""
-    client_id = CLIENT_ID or data.get(CONF_CLIENT_ID, "")
-    if not client_id:
-        raise ConfigEntryAuthFailed(
-            translation_domain=DOMAIN,
-            translation_key="sign_in_required",
-        )
     return CowayDeviceFlow(
-        client_id,
+        CLIENT_ID,
         session=session,
         device_id=data.get(CONF_DEVICE_ID),
         device_name=DEVICE_NAME,
@@ -137,6 +132,8 @@ class CowayDataUpdateCoordinator(DataUpdateCoordinator[PurifierData]):
         # already in flight cannot complete after a command and overwrite the
         # optimistic entity state with pre-command data.
         self._client_lock = asyncio.Lock()
+        # When each purifier with a running timer last reported on request.
+        self._status_reports: dict[str, float] = {}
 
     async def async_run_command(self, command: Awaitable[None]) -> None:
         """Run a control command serialized against polling."""
@@ -163,4 +160,28 @@ class CowayDataUpdateCoordinator(DataUpdateCoordinator[PurifierData]):
         """Fetch the latest purifier data."""
         with _translate_coway_errors("Error fetching purifier data"):
             async with self._client_lock:
-                return await self.client.devices.refresh()
+                data = await self.client.devices.refresh()
+                await self._async_request_status_reports(data)
+                return data
+
+    async def _async_request_status_reports(self, data: PurifierData) -> None:
+        """Keep the time left on a running off timer from standing still.
+
+        The answer arrives with the next poll. Setting the timer makes the
+        purifier report by itself, so the first request waits a full interval.
+        """
+        now = monotonic()
+        for device_id, purifier in data.purifiers.items():
+            if not (purifier.network_status and purifier.timer_remaining):
+                self._status_reports.pop(device_id, None)
+                continue
+            last = self._status_reports.setdefault(device_id, now)
+            if now - last < STATUS_REPORT_INTERVAL:
+                continue
+            self._status_reports[device_id] = now
+            try:
+                await self.client.devices.for_state(purifier).request_status_report()
+            except CowayError as err:
+                # Only the countdown depends on this, so it must neither fail
+                # the update nor ask the user to sign in again.
+                _LOGGER.debug("Could not request a status report: %s", err)

@@ -21,7 +21,6 @@ from pycoway import (
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.ha_coway.const import (
-    CONF_CLIENT_ID,
     CONF_DEVICE_ID,
     CONF_TOKENS,
     DOMAIN,
@@ -29,7 +28,6 @@ from custom_components.ha_coway.const import (
 
 MOCK_EMAIL = "test@example.com"
 MOCK_SUBJECT = "coway-account-1"
-MOCK_CLIENT_ID = "test-client-id"
 MOCK_DEVICE_ID = "5b0c7d7e-1c53-4b1e-9d0f-7f5d2f0a9c11"
 
 
@@ -57,7 +55,6 @@ def make_tokens(
 
 
 MOCK_ENTRY_DATA = {
-    CONF_CLIENT_ID: MOCK_CLIENT_ID,
     CONF_DEVICE_ID: MOCK_DEVICE_ID,
     CONF_TOKENS: make_tokens().as_dict(),
 }
@@ -68,8 +65,6 @@ MOCK_PASSWORD_ENTRY_DATA = {
     "password": "test_password",
     "skip_password_change": True,
 }
-
-MOCK_USER_INPUT = {CONF_CLIENT_ID: MOCK_CLIENT_ID}
 
 
 def make_purifier(

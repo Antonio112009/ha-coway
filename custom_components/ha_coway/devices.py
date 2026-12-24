@@ -14,9 +14,11 @@ FAMILY_ICONS = "icons"
 
 _FAMILY_PATTERNS: tuple[tuple[str, str], ...] = (
     ("1512", FAMILY_AP_1512HHS),
+    ("ap-1519p", FAMILY_AP_1512HHS),
     ("250", FAMILY_250S),
     ("ap-1720g", FAMILY_250S),
     ("icon", FAMILY_ICONS),
+    ("ap-1022k", FAMILY_ICONS),
 )
 
 
@@ -37,6 +39,9 @@ _MODEL_NAMES: dict[str, str] = {
     "AP-2015E": "Airmega 400S",
     "AP-1515G": "Airmega 300S",
     "AP-1519P": "Airmega Mighty S",
+    "AP-1720G": "Airmega 250S",
+    "AP-2524C": "Airmega 450S",
+    "AP-1022K": "Airmega IconS",
 }
 
 
@@ -67,8 +72,7 @@ PRESET_NIGHT = "night"
 PRESET_RAPID = "rapid"
 PRESET_AUTO_ECO = "auto_eco"
 
-# 250S fan speeds that are not user-selectable (rapid=5, smart eco=9).
-MODEL_250S_HIDDEN_SPEEDS: frozenset[int] = frozenset({5, 9})
+# Fan speed the 250S reports in smart eco.
 MODEL_250S_AUTO_ECO_SPEED: int = 9
 
 # ── Light mode configuration ─────────────────────────────────────────

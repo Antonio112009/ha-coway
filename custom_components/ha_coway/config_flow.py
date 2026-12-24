@@ -37,7 +37,6 @@ from pycoway import (
 
 from .const import (
     CLIENT_ID,
-    CONF_CLIENT_ID,
     CONF_DEVICE_ID,
     CONF_POLLING_INTERVAL,
     CONF_TOKENS,
@@ -51,8 +50,6 @@ from .const import (
 _LOGGER = logging.getLogger(__name__)
 
 DEFAULT_TITLE = "Coway"
-
-STEP_USER_DATA_SCHEMA = vol.Schema({vol.Required(CONF_CLIENT_ID): str})
 
 
 class CowayOptionsFlowHandler(OptionsFlowWithReload):
@@ -93,7 +90,6 @@ class CowayConfigFlow(ConfigFlow, domain=DOMAIN):
 
     def __init__(self) -> None:
         """Initialize the flow."""
-        self._client_id: str = CLIENT_ID
         self._device_id: str | None = None
         self._device_flow: CowayDeviceFlow | None = None
         self._authorization: DeviceAuthorization | None = None
@@ -116,15 +112,7 @@ class CowayConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Start a sign-in, asking for a client id only when none is built in."""
-        if not self._client_id:
-            if user_input is None or not user_input[CONF_CLIENT_ID].strip():
-                return self.async_show_form(
-                    step_id="user",
-                    data_schema=STEP_USER_DATA_SCHEMA,
-                    errors={} if user_input is None else {"base": "client_id_required"},
-                )
-            self._client_id = user_input[CONF_CLIENT_ID].strip()
+        """Start a sign-in."""
         return await self.async_step_device()
 
     async def async_step_reauth(
@@ -138,21 +126,20 @@ class CowayConfigFlow(ConfigFlow, domain=DOMAIN):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Explain why a new sign-in is needed before showing the code."""
-        if user_input is None and self._client_id:
+        if user_input is None:
             return self.async_show_form(step_id="reauth_confirm")
-        return await self.async_step_user(user_input)
+        return await self.async_step_device()
 
     async def async_step_reconfigure(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Sign in again, with the same or with another Coway account."""
         self._adopt_entry(self._get_reconfigure_entry())
-        return await self.async_step_user(user_input)
+        return await self.async_step_device()
 
     def _adopt_entry(self, entry: ConfigEntry) -> None:
-        """Reuse the entry's client id and installation id for the new sign-in."""
+        """Reuse the entry's installation id for the new sign-in."""
         if self._device_id is None:
-            self._client_id = self._client_id or entry.data.get(CONF_CLIENT_ID, "")
             self._device_id = entry.data.get(CONF_DEVICE_ID)
 
     # ------------------------------------------------------------------
@@ -166,7 +153,7 @@ class CowayConfigFlow(ConfigFlow, domain=DOMAIN):
         if self._device_flow is None:
             self._device_id = self._device_id or str(uuid.uuid4())
             self._device_flow = CowayDeviceFlow(
-                self._client_id,
+                CLIENT_ID,
                 session=async_get_clientsession(self.hass),
                 device_id=self._device_id,
                 device_name=DEVICE_NAME,
@@ -237,8 +224,6 @@ class CowayConfigFlow(ConfigFlow, domain=DOMAIN):
         title = client.email or DEFAULT_TITLE
 
         data = {CONF_DEVICE_ID: self._device_id, CONF_TOKENS: tokens.as_dict()}
-        if not CLIENT_ID:
-            data[CONF_CLIENT_ID] = self._client_id
 
         await self.async_set_unique_id(subject)
 

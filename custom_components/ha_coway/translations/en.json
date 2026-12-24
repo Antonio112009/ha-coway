@@ -1,16 +1,6 @@
 {
   "config": {
     "step": {
-      "user": {
-        "title": "Sign in to Coway",
-        "description": "Coway issues a client ID to each application that signs in with Coway ID. Enter the client ID you received from Coway.",
-        "data": {
-          "client_id": "Client ID"
-        },
-        "data_description": {
-          "client_id": "The identifier Coway issued for this integration. It is not your Coway username."
-        }
-      },
       "reauth_confirm": {
         "title": "Sign in to Coway again",
         "description": "Home Assistant is no longer signed in to your Coway account. Select Submit to get a new sign-in code, then approve it with the same Coway account."
@@ -18,9 +8,6 @@
     },
     "progress": {
       "wait_for_approval": "Open {url} on your phone or in a browser and sign in to Coway.\n\nCheck that the page shows the code **{code}**, then approve the request. Home Assistant continues by itself."
-    },
-    "error": {
-      "client_id_required": "Enter the client ID."
     },
     "abort": {
       "already_configured": "Account is already configured",

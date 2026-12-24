@@ -61,6 +61,11 @@ This integration adds your Coway purifiers as Home Assistant devices, with suppo
 Coway replaced the password login for integrations with a sign-in that you
 approve on your phone or in a browser. Version 2.0 uses it.
 
+> [!WARNING]
+> Coway is switching the old login off, and version 1.x stops working with it:
+> - **Since December 23, 2026, 15:00 UTC** new password logins are blocked. Version 1.x can fail after a restart of Home Assistant.
+> - **On December 30, 2026, 15:00 UTC** the old login shuts down completely and every 1.x installation disconnects.
+
 - **Sign in once after the update.** Home Assistant shows a **Sign in to
   Coway again** prompt. Follow it, approve the request, and the integration
   continues with your existing devices, entity IDs and automations.
@@ -164,13 +169,15 @@ The integration detects the model family and only creates the controls that mode
 | Model | Preset modes | Light control | Button lock | Filter-life sensors |
 |-------|--------------|---------------|:-----------:|---------------------|
 | Airmega 400S | `Auto`, `Night`, `Auto (Eco)`¹ | `Light` switch | — | `Pre-filter`, `MAX2 filter` |
+| Airmega 300S | `Auto`, `Night`, `Auto (Eco)`¹ | `Light` switch | — | `Pre-filter`, `MAX2 filter` |
+| Airmega 450S | `Auto`, `Night`, `Rapid` (Turbo), `Eco` | `Light` switch | — | `Pre-filter`, `MAX2 filter` |
 | Airmega IconS | `Auto`, `Night`, `Auto (Eco)`¹ | `Light mode` select: On, Off, AQI off, Half off | — | `Pre-filter`, `MAX2 filter` |
 | Airmega 250S | `Auto`, `Night`, `Rapid`, `Auto (Eco)`¹ | `Light mode` select: On, Off, AQI off | ✅ | `Pre-filter`, `MAX2 filter` |
-| AP-1512HHS | `Auto`, `Eco` | `Light` switch | — | `Pre-filter`, `MAX2 filter` |
+| Mighty S (AP-1512HHS, AP-1519P) | `Auto`, `Eco` | `Light` switch | — | `Pre-filter`, `MAX2 filter` |
 | AP-1512HHS UK/EU | `Auto`, `Eco` | `Light` switch | — | `Charcoal filter`, `HEPA filter`² |
 | Other models (default behavior) | `Auto`, `Night`, `Auto (Eco)`¹ | `Light` switch | — | `Pre-filter`, `MAX2 filter` |
 
-¹ `Auto (Eco)` is listed only while the purifier reports that it is running in eco auto mode.<br>
+¹ `Auto (Eco)` is listed only while the purifier runs in eco. It enters eco by itself in auto mode, so the mode cannot be chosen.<br>
 ² UK/EU variants of the AP-1512HHS also have no `Pre-filter wash frequency` select.
 
 `PM2.5` and `PM10` are not created for the Airmega 400S (AP-2015E), 300S (AP-1515G), Mighty S (AP-1512HHS, AP-1519P) and C-Mighty. Their particle sensor reports relative values, not µg/m³, so Coway asks integrations to show only the grade the purifier calculates. That grade is the `Indoor air quality` sensor, and it matches the indicator light on the purifier.
@@ -230,90 +237,17 @@ cards:
 Filter details are cached for up to ten minutes. A physical filter reset can
 take that long to appear. If a single purifier fails to respond, the others
 continue to update.
+
+### Timer remaining moves in steps
+
+A purifier sends its status to Coway only when something changes. While an off
+timer is running, the integration asks it to report every ten minutes, which is
+the most Coway allows, so `Timer remaining` can be up to about ten minutes behind.
 
 ### Updates feel slow
 
 - The shortest polling interval is 60 seconds. Coway does not accept more frequent requests, and purifiers report their state to Coway less often than once a minute.
 - After a command from Home Assistant the state is refreshed a few seconds later, without waiting for the next poll.
-
-## Supported models
-
-The integration detects the model family and only creates the controls that model actually has.
-
-| Model | Preset modes | Light control | Button lock | Filter-life sensors |
-|-------|--------------|---------------|:-----------:|---------------------|
-| Airmega 400S | `Auto`, `Night`, `Auto (Eco)`¹ | `Light` switch | — | `Pre-filter`, `MAX2 filter` |
-| Airmega IconS | `Auto`, `Night`, `Auto (Eco)`¹ | `Light mode` select: On, Off, AQI off, Half off | — | `Pre-filter`, `MAX2 filter` |
-| Airmega 250S | `Auto`, `Night`, `Rapid`, `Auto (Eco)`¹ | `Light mode` select: On, Off, AQI off | ✅ | `Pre-filter`, `MAX2 filter` |
-| AP-1512HHS | `Auto`, `Eco` | `Light` switch | — | `Pre-filter`, `MAX2 filter` |
-| AP-1512HHS UK/EU | `Auto`, `Eco` | `Light` switch | — | `Charcoal filter`, `HEPA filter`² |
-| Other models (default behavior) | `Auto`, `Night`, `Auto (Eco)`¹ | `Light` switch | — | `Pre-filter`, `MAX2 filter` |
-
-¹ `Auto (Eco)` is listed only while the purifier reports that it is running in eco auto mode.<br>
-² UK/EU variants of the AP-1512HHS also have no `Pre-filter wash frequency` select.
-
-`PM2.5` and `PM10` are not created for the Airmega 400S (AP-2015E), 300S (AP-1515G), Mighty S (AP-1512HHS, AP-1519P) and C-Mighty. Their particle sensor reports relative values, not µg/m³, so Coway asks integrations to show only the grade the purifier calculates. That grade is the `Indoor air quality` sensor, and it matches the indicator light on the purifier.
-
-> [!NOTE]
-> Only supported entities are created. If the Coway API does not provide a value for a given sensor or control, that entity is omitted automatically.
-
-### Example dashboard card
-
-A ready-made card for a purifier: power, speed and preset modes on one tile, with air quality and filter life underneath. Paste it into a dashboard with **Edit dashboard** > **Add card** > **Manual**.
-
-Entity IDs are based on the purifier's name, so replace `living_room_purifier` with yours (for example, a purifier named *Bedroom Airmega* becomes `fan.bedroom_airmega`). The exact IDs are listed on the purifier's device page under **Settings** > **Devices & Services**. If your model has different preset modes or filter sensors, adjust them using the [Supported models](#supported-models) table.
-
-```yaml
-type: vertical-stack
-cards:
-  - type: tile
-    entity: fan.living_room_purifier
-    features:
-      - type: fan-preset-modes
-        style: icons
-        preset_modes:
-          - auto
-          - night
-      - type: fan-speed
-  - type: grid
-    columns: 2
-    square: false
-    cards:
-      - type: tile
-        entity: sensor.living_room_purifier_indoor_air_quality
-      - type: tile
-        entity: sensor.living_room_purifier_pm10
-      - type: tile
-        entity: sensor.living_room_purifier_pre_filter
-      - type: tile
-        entity: sensor.living_room_purifier_max2_filter
-```
-
-## Troubleshooting
-
-### Sign-in fails
-
-- Confirm that you can sign in to the IoCare+ app with the same account.
-- Approve the request before the code runs out, and check that the code on the Coway page matches the one in Home Assistant.
-- If Home Assistant later asks you to sign in again, follow the prompt. This happens when the sign-in has expired, was removed from the account, or was replaced by a newer one.
-- When you sign in again, use the same Coway account. To switch accounts, use **Reconfigure**.
-
-### Some entities are missing
-
-- This is usually model-specific behavior rather than an error.
-- A purifier newly added to your Coway account appears on the next poll. If it does not, reload the integration.
-- Check whether the missing control is one of the model-specific differences listed above.
-
-### Filter readings after a reset
-
-Filter details are cached for up to ten minutes. A physical filter reset can
-take that long to appear. If a single purifier fails to respond, the others
-continue to update.
-
-### Updates feel slow
-
-- Lower the polling interval in the integration options.
-- Keep in mind that lower intervals create more API traffic to Coway.
 
 ## Support
 

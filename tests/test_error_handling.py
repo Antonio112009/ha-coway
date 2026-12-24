@@ -268,4 +268,38 @@ async def test_v1_fan_unique_id_is_migrated(hass: HomeAssistant) -> None:
     migrated = ent_reg.async_get_entity_id(FAN_DOMAIN, DOMAIN, "ABC123_purifier")
     assert migrated is not None
     assert ent_reg.async_get_entity_id(FAN_DOMAIN, DOMAIN, "ABC123") is None
-    assert entry.version == 2
+    assert entry.version == 3
+
+
+async def test_v2_illuminance_sensor_is_removed(hass: HomeAssistant) -> None:
+    """The illuminance sensor goes away with the move to the Coway ID sign-in."""
+    from pytest_homeassistant.common import MockConfigEntry
+
+    from .conftest import MOCK_ENTRY_DATA
+
+    entry = MockConfigEntry(domain=DOMAIN, data=MOCK_ENTRY_DATA, version=2)
+    entry.add_to_hass(hass)
+
+    ent_reg = er.async_get(hass)
+    lux = ent_reg.async_get_or_create(
+        domain="sensor", platform=DOMAIN, unique_id="ABC123_lux", config_entry=entry
+    )
+    kept = ent_reg.async_get_or_create(
+        domain="sensor", platform=DOMAIN, unique_id="ABC123_pm10", config_entry=entry
+    )
+
+    from unittest.mock import AsyncMock, patch
+
+    with patch(
+        "custom_components.ha_coway.coordinator.CowayClient",
+    ) as mock_client_class:
+        mock_client_class.return_value.login = AsyncMock()
+        mock_client_class.return_value.devices.refresh = AsyncMock(
+            return_value=make_purifier_data(make_purifier(device_id="ABC123"))
+        )
+        await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+
+    assert ent_reg.async_get(lux.entity_id) is None
+    assert ent_reg.async_get(kept.entity_id) is not None
+    assert entry.version == 3

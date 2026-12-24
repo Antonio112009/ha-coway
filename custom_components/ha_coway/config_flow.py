@@ -1,48 +1,55 @@
-"""Config flow for Coway integration."""
+"""Config flow for Coway integration.
+
+Sign-in uses the Coway ID device flow: Home Assistant shows a code and a
+link, the user approves on their phone or in a browser, and the integration
+receives tokens. A Coway password is never entered into Home Assistant.
+"""
 
 from __future__ import annotations
 
+import asyncio
 import logging
+import uuid
 from collections.abc import Mapping
 from typing import Any
 
 import probatio as vol
 from homeassistant.config_entries import (
+    SOURCE_REAUTH,
+    SOURCE_RECONFIGURE,
     ConfigEntry,
     ConfigFlow,
     ConfigFlowResult,
     OptionsFlowWithReload,
 )
-from homeassistant.const import (
-    CONF_PASSWORD,
-    CONF_USERNAME,
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from pycoway import (
+    AuthorizationDenied,
+    AuthorizationExpired,
+    CowayClient,
+    CowayDeviceFlow,
+    CowayError,
+    DeviceAuthorization,
+    DeviceFlowAuth,
+    DeviceFlowError,
+    DeviceFlowTokens,
 )
-from homeassistant.helpers.typing import UNDEFINED
-from pycoway import AuthError, CowayClient, CowayError, PasswordExpired
 
 from .const import (
+    CLIENT_ID,
+    CONF_DEVICE_ID,
     CONF_POLLING_INTERVAL,
-    CONF_SKIP_PASSWORD_CHANGE,
+    CONF_TOKENS,
     DEFAULT_POLLING_INTERVAL,
+    DEVICE_NAME,
     DOMAIN,
+    MAX_POLLING_INTERVAL,
+    MIN_POLLING_INTERVAL,
 )
 
 _LOGGER = logging.getLogger(__name__)
 
-STEP_USER_DATA_SCHEMA = vol.Schema(
-    {
-        vol.Required(CONF_USERNAME): str,
-        vol.Required(CONF_PASSWORD): str,
-        vol.Optional(CONF_SKIP_PASSWORD_CHANGE, default=True): bool,
-    }
-)
-
-STEP_REAUTH_DATA_SCHEMA = vol.Schema(
-    {
-        vol.Required(CONF_PASSWORD): str,
-        vol.Optional(CONF_SKIP_PASSWORD_CHANGE, default=True): bool,
-    }
-)
+DEFAULT_TITLE = "Coway"
 
 
 class CowayOptionsFlowHandler(OptionsFlowWithReload):
@@ -61,10 +68,16 @@ class CowayOptionsFlowHandler(OptionsFlowWithReload):
                 {
                     vol.Optional(
                         CONF_POLLING_INTERVAL,
-                        default=self.config_entry.options.get(
-                            CONF_POLLING_INTERVAL, DEFAULT_POLLING_INTERVAL
+                        default=max(
+                            self.config_entry.options.get(
+                                CONF_POLLING_INTERVAL, DEFAULT_POLLING_INTERVAL
+                            ),
+                            MIN_POLLING_INTERVAL,
                         ),
-                    ): vol.All(int, vol.Range(min=30, max=600)),
+                    ): vol.All(
+                        int,
+                        vol.Range(min=MIN_POLLING_INTERVAL, max=MAX_POLLING_INTERVAL),
+                    ),
                 }
             ),
         )
@@ -73,7 +86,17 @@ class CowayOptionsFlowHandler(OptionsFlowWithReload):
 class CowayConfigFlow(ConfigFlow, domain=DOMAIN):
     """Handle a config flow for Coway."""
 
-    VERSION = 2
+    VERSION = 3
+
+    def __init__(self) -> None:
+        """Initialize the flow."""
+        self._device_id: str | None = None
+        self._device_flow: CowayDeviceFlow | None = None
+        self._authorization: DeviceAuthorization | None = None
+        self._login_task: asyncio.Task[DeviceFlowTokens] | None = None
+        self._tokens: DeviceFlowTokens | None = None
+        self._email: str | None = None
+        self._abort_reason = "cannot_connect"
 
     @staticmethod
     def async_get_options_flow(
@@ -82,141 +105,168 @@ class CowayConfigFlow(ConfigFlow, domain=DOMAIN):
         """Get the options flow for this handler."""
         return CowayOptionsFlowHandler()
 
+    # ------------------------------------------------------------------
+    # Entry points
+    # ------------------------------------------------------------------
+
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Handle the initial step."""
-        errors: dict[str, str] = {}
-
-        if user_input is not None:
-            errors = await self._async_validate_credentials(
-                user_input[CONF_USERNAME],
-                user_input[CONF_PASSWORD],
-                user_input[CONF_SKIP_PASSWORD_CHANGE],
-            )
-            if not errors:
-                await self.async_set_unique_id(user_input[CONF_USERNAME].lower())
-                self._abort_if_unique_id_configured()
-
-                return self.async_create_entry(
-                    title=user_input[CONF_USERNAME],
-                    data=user_input,
-                )
-
-        return self.async_show_form(
-            step_id="user",
-            data_schema=STEP_USER_DATA_SCHEMA,
-            errors=errors,
-        )
+        """Start a sign-in."""
+        return await self.async_step_device()
 
     async def async_step_reauth(
         self, entry_data: Mapping[str, Any]
     ) -> ConfigFlowResult:
-        """Trigger reauthentication when credentials become invalid."""
+        """Sign in again when the stored sign-in is no longer valid."""
+        self._adopt_entry(self._get_reauth_entry())
         return await self.async_step_reauth_confirm()
 
     async def async_step_reauth_confirm(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Prompt the user for a fresh password."""
-        errors: dict[str, str] = {}
-        entry = self._get_reauth_entry()
-        username = entry.data[CONF_USERNAME]
-
-        if user_input is not None:
-            skip_password_change = user_input.get(
-                CONF_SKIP_PASSWORD_CHANGE,
-                entry.data.get(CONF_SKIP_PASSWORD_CHANGE, True),
-            )
-            errors = await self._async_validate_credentials(
-                username,
-                user_input[CONF_PASSWORD],
-                skip_password_change,
-            )
-            if not errors:
-                return self.async_update_reload_and_abort(
-                    entry,
-                    data_updates={
-                        CONF_PASSWORD: user_input[CONF_PASSWORD],
-                        CONF_SKIP_PASSWORD_CHANGE: skip_password_change,
-                    },
-                )
-
-        return self.async_show_form(
-            step_id="reauth_confirm",
-            data_schema=STEP_REAUTH_DATA_SCHEMA,
-            description_placeholders={"username": username},
-            errors=errors,
-        )
+        """Explain why a new sign-in is needed before showing the code."""
+        if user_input is None:
+            return self.async_show_form(step_id="reauth_confirm")
+        return await self.async_step_device()
 
     async def async_step_reconfigure(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Update the credentials, or move the entry to another Coway account."""
-        errors: dict[str, str] = {}
-        entry = self._get_reconfigure_entry()
+        """Sign in again, with the same or with another Coway account."""
+        self._adopt_entry(self._get_reconfigure_entry())
+        return await self.async_step_device()
 
-        if user_input is not None:
-            username = user_input[CONF_USERNAME]
-            await self.async_set_unique_id(username.lower())
-            account_changed = self.unique_id != entry.unique_id
-            if account_changed:
-                self._abort_if_unique_id_configured()
-            errors = await self._async_validate_credentials(
-                username,
-                user_input[CONF_PASSWORD],
-                user_input[CONF_SKIP_PASSWORD_CHANGE],
+    def _adopt_entry(self, entry: ConfigEntry) -> None:
+        """Reuse the entry's installation id for the new sign-in."""
+        if self._device_id is None:
+            self._device_id = entry.data.get(CONF_DEVICE_ID)
+
+    # ------------------------------------------------------------------
+    # Device flow
+    # ------------------------------------------------------------------
+
+    async def async_step_device(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Show the code and wait until the user approves the sign-in."""
+        if self._device_flow is None:
+            self._device_id = self._device_id or str(uuid.uuid4())
+            self._device_flow = CowayDeviceFlow(
+                CLIENT_ID,
+                session=async_get_clientsession(self.hass),
+                device_id=self._device_id,
+                device_name=DEVICE_NAME,
             )
-            if not errors:
-                return self.async_update_reload_and_abort(
-                    entry,
-                    unique_id=self.unique_id,
-                    title=username if account_changed else UNDEFINED,
-                    data_updates=user_input,
-                )
+            try:
+                self._authorization = await self._device_flow.request_authorization()
+            except DeviceFlowError as err:
+                _LOGGER.error("Coway ID refused to start a sign-in: %s", err)
+                return self.async_abort(reason="sign_in_refused")
+            except CowayError:
+                return self.async_abort(reason="cannot_connect")
 
-        return self.async_show_form(
-            step_id="reconfigure",
-            data_schema=self.add_suggested_values_to_schema(
-                STEP_USER_DATA_SCHEMA,
-                {
-                    CONF_USERNAME: entry.data[CONF_USERNAME],
-                    CONF_SKIP_PASSWORD_CHANGE: entry.data.get(
-                        CONF_SKIP_PASSWORD_CHANGE, True
-                    ),
-                },
-            ),
-            description_placeholders={"username": entry.data[CONF_USERNAME]},
-            errors=errors,
+        authorization = self._authorization
+        assert authorization is not None  # noqa: S101 - set together with the flow
+
+        if self._login_task is None:
+            self._login_task = self.hass.async_create_task(
+                self._device_flow.wait_for_tokens(authorization)
+            )
+
+        if self._login_task.done():
+            if (failure := self._login_task.exception()) is not None:
+                self._abort_reason = _abort_reason(failure)
+                return self.async_show_progress_done(next_step_id="sign_in_failed")
+            self._tokens = self._login_task.result()
+            return self.async_show_progress_done(next_step_id="finish")
+
+        return self.async_show_progress(
+            step_id="device",
+            progress_action="wait_for_approval",
+            description_placeholders={
+                "url": authorization.verification_uri_complete
+                or authorization.verification_uri,
+                "code": authorization.user_code,
+            },
+            progress_task=self._login_task,
         )
 
-    async def _async_validate_credentials(
-        self, username: str, password: str, skip_password_change: bool
-    ) -> dict[str, str]:
-        """Attempt a login with the given credentials.
+    async def async_step_sign_in_failed(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Leave the progress step after a sign-in that did not complete."""
+        return self.async_abort(reason=self._abort_reason)
 
-        Returns an empty dict on success, or a ``{"base": <error_key>}`` dict
-        suitable for passing to ``async_show_form``.
-        """
+    async def async_step_finish(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Check the account and store the sign-in."""
+        tokens = self._tokens
+        assert tokens is not None  # noqa: S101 - set before this step is reached
+        assert self._device_flow is not None  # noqa: S101
+
+        subject = tokens.subject
+        if subject is None:
+            return self.async_abort(reason="sign_in_refused")
+
         try:
-            # No session is passed on purpose: the client then owns its
-            # session and the context manager closes it. A session created
-            # via the aiohttp helpers would outlive the flow (it is only
-            # auto-closed on Home Assistant stop), leaking one per attempt.
-            async with CowayClient(
-                username,
-                password,
-                skip_password_change=skip_password_change,
+            auth = DeviceFlowAuth(self._device_flow, tokens)
+            client = CowayClient(
+                auth,
+                session=async_get_clientsession(self.hass),
                 timezone=self.hass.config.time_zone,
-            ) as client:
-                await client.login()
-        except AuthError:
-            return {"base": "invalid_auth"}
-        except PasswordExpired:
-            return {"base": "password_expired"}
+                on_token_rejected=auth.token_rejected,
+            )
+            await client.login()
         except CowayError:
-            return {"base": "cannot_connect"}
-        except Exception as err:  # noqa: BLE001
-            _LOGGER.error("Unexpected error during Coway login: %s", err)
-            return {"base": "unknown"}
-        return {}
+            return self.async_abort(reason="cannot_connect")
+        title = client.email or DEFAULT_TITLE
+
+        data = {CONF_DEVICE_ID: self._device_id, CONF_TOKENS: tokens.as_dict()}
+
+        await self.async_set_unique_id(subject)
+
+        if self.source == SOURCE_REAUTH:
+            entry = self._get_reauth_entry()
+            # An entry made with a password is keyed by its email address, so
+            # its first sign-in adopts the account id. After that the account
+            # may not change: another account would orphan every entity.
+            if _has_account_id(entry) and entry.unique_id != subject:
+                return self.async_abort(reason="wrong_account")
+            if not _has_account_id(entry):
+                self._abort_if_unique_id_configured()
+            return self.async_update_reload_and_abort(
+                entry, unique_id=subject, title=title, data=data
+            )
+
+        if self.source == SOURCE_RECONFIGURE:
+            entry = self._get_reconfigure_entry()
+            if entry.unique_id != subject:
+                self._abort_if_unique_id_configured()
+            return self.async_update_reload_and_abort(
+                entry, unique_id=subject, title=title, data=data
+            )
+
+        self._abort_if_unique_id_configured()
+        return self.async_create_entry(title=title, data=data)
+
+
+def _has_account_id(entry: ConfigEntry) -> bool:
+    """Whether the entry is already keyed by a Coway account id."""
+    return CONF_TOKENS in entry.data
+
+
+def _abort_reason(err: BaseException) -> str:
+    """Map a failed wait for approval to an abort reason."""
+    if isinstance(err, AuthorizationDenied):
+        return "sign_in_declined"
+    if isinstance(err, AuthorizationExpired):
+        return "sign_in_expired"
+    if isinstance(err, DeviceFlowError):
+        _LOGGER.error("Coway ID sign-in failed: %s", err)
+        return "sign_in_refused"
+    if isinstance(err, CowayError):
+        return "cannot_connect"
+    _LOGGER.error("Unexpected error during Coway sign-in: %s", type(err).__name__)
+    return "unknown"

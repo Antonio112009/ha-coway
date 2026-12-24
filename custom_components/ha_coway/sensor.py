@@ -12,7 +12,6 @@ from homeassistant.components.sensor import (
     SensorStateClass,
 )
 from homeassistant.const import (
-    LIGHT_LUX,
     PERCENTAGE,
     EntityCategory,
     UnitOfDensity,
@@ -87,15 +86,6 @@ MAX2_FILTER_DESCRIPTION = CowaySensorEntityDescription(
     value_fn=lambda p: p.max2_pct,
 )
 
-LUX_DESCRIPTION = CowaySensorEntityDescription(
-    key="lux",
-    translation_key="lux",
-    native_unit_of_measurement=LIGHT_LUX,
-    device_class=SensorDeviceClass.ILLUMINANCE,
-    state_class=SensorStateClass.MEASUREMENT,
-    value_fn=lambda p: p.lux_sensor,
-)
-
 # --- AP-1512HHS UK/EU alternates ---
 
 CHARCOAL_FILTER_DESCRIPTION = CowaySensorEntityDescription(
@@ -116,19 +106,6 @@ HEPA_FILTER_DESCRIPTION = CowaySensorEntityDescription(
     value_fn=lambda p: p.max2_pct,
 )
 
-# --- 250S lux (inverted sensor) ---
-
-LUX_INVERTED_DESCRIPTION = CowaySensorEntityDescription(
-    key="lux",
-    translation_key="lux",
-    native_unit_of_measurement=LIGHT_LUX,
-    device_class=SensorDeviceClass.ILLUMINANCE,
-    state_class=SensorStateClass.MEASUREMENT,
-    value_fn=lambda p: (
-        max(1022 - p.lux_sensor, 0) if p.lux_sensor is not None else None
-    ),
-)
-
 # --- Descriptions common to all models ---
 
 COMMON_DESCRIPTIONS: tuple[CowaySensorEntityDescription, ...] = (
@@ -139,21 +116,6 @@ COMMON_DESCRIPTIONS: tuple[CowaySensorEntityDescription, ...] = (
         device_class=SensorDeviceClass.CO2,
         state_class=SensorStateClass.MEASUREMENT,
         value_fn=lambda p: p.carbon_dioxide,
-    ),
-    # Coway reports VOC as a unitless level index (``VOCs_IDX``), not a
-    # concentration, so no VOC device class: those require µg/m³ or ppb.
-    CowaySensorEntityDescription(
-        key="voc",
-        translation_key="voc",
-        state_class=SensorStateClass.MEASUREMENT,
-        value_fn=lambda p: p.volatile_organic_compounds,
-    ),
-    CowaySensorEntityDescription(
-        key="aqi",
-        translation_key="aqi",
-        device_class=SensorDeviceClass.AQI,
-        state_class=SensorStateClass.MEASUREMENT,
-        value_fn=lambda p: p.air_quality_index,
     ),
     CowaySensorEntityDescription(
         key="odor_filter",
@@ -188,16 +150,15 @@ def _get_sensor_descriptions(
 ) -> list[CowaySensorEntityDescription]:
     """Build model-specific sensor descriptions for a purifier."""
     code = purifier.device_attr.code
-    product_name = purifier.device_attr.product_name
     is_uk_eu_ap = code in AP_1512HHS_UK_EU_CODES
 
     descriptions: list[CowaySensorEntityDescription] = []
 
-    # PM2.5 — exclude for generic AIRMEGA models (no dedicated PM2.5 sensor)
-    if product_name != "AIRMEGA":
-        descriptions.append(PM2_5_DESCRIPTION)
-
-    descriptions.append(PM10_DESCRIPTION)
+    # On some models the particle sensor reports relative values, not
+    # concentrations. Coway asks to show only the grade for them, which is
+    # the indoor air quality sensor below.
+    if not purifier.capabilities.particle_grade_only:
+        descriptions.extend((PM2_5_DESCRIPTION, PM10_DESCRIPTION))
 
     # Pre-filter / Charcoal filter
     descriptions.append(
@@ -208,12 +169,6 @@ def _get_sensor_descriptions(
     descriptions.append(
         HEPA_FILTER_DESCRIPTION if is_uk_eu_ap else MAX2_FILTER_DESCRIPTION
     )
-
-    # Lux — 250S has an inverted sensor
-    if purifier.capabilities.inverted_lux:
-        descriptions.append(LUX_INVERTED_DESCRIPTION)
-    else:
-        descriptions.append(LUX_DESCRIPTION)
 
     descriptions.extend(COMMON_DESCRIPTIONS)
     return descriptions

@@ -7,11 +7,18 @@ import logging
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .const import DOMAIN, PLATFORMS
-from .coordinator import CowayConfigEntry, CowayDataUpdateCoordinator
+from .coordinator import (
+    CowayConfigEntry,
+    CowayDataUpdateCoordinator,
+    build_device_flow,
+    stored_tokens,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -23,37 +30,25 @@ async def async_setup_entry(hass: HomeAssistant, entry: CowayConfigEntry) -> Non
     entry.runtime_data = coordinator
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
-    entry.async_on_unload(
-        coordinator.async_add_listener(
-            lambda: _async_update_firmware_versions(hass, entry)
-        )
-    )
-
-
-@callback
-def _async_update_firmware_versions(
-    hass: HomeAssistant, entry: CowayConfigEntry
-) -> None:
-    """Keep each purifier's firmware version in the device registry current.
-
-    Entities set it only when they are created, so a firmware update, or a
-    first poll whose best-effort HTML scrape failed, would otherwise leave
-    it stale until a restart. An unknown version keeps the last known one.
-    """
-    dev_reg = dr.async_get(hass)
-    for device_id, purifier in entry.runtime_data.data.purifiers.items():
-        if purifier.mcu_version is None:
-            continue
-        device = dev_reg.async_get_device_by_identifier(
-            (DOMAIN, device_id), entry.entry_id
-        )
-        if device is not None and device.sw_version != purifier.mcu_version:
-            dev_reg.async_update_device(device.id, sw_version=purifier.mcu_version)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: CowayConfigEntry) -> None:
     """Unload a config entry."""
     await hass.config_entries.async_unload_platforms_or_raise(entry, PLATFORMS)
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: CowayConfigEntry) -> None:
+    """Sign out of Coway when the integration is removed.
+
+    Best effort: if Coway cannot be reached, the sign-in simply stays listed
+    on the account until it expires.
+    """
+    try:
+        tokens = stored_tokens(entry.data)
+        flow = build_device_flow(hass, entry.data, async_get_clientsession(hass))
+    except ConfigEntryAuthFailed:
+        return
+    await flow.revoke(tokens)
 
 
 async def async_remove_config_entry_device(
@@ -83,6 +78,11 @@ async def async_migrate_entry(hass: HomeAssistant, entry: CowayConfigEntry) -> N
     v1 -> v2: fan entity unique_ids changed from ``<device_id>`` to
     ``<device_id>_purifier`` to avoid potential collisions with other
     platforms keyed off ``device_id``.
+
+    v2 -> v3: sign-in moved from a Coway password to the Coway ID device
+    flow. Nothing can be converted, so the entry keeps its data and asks the
+    user to sign in again on setup. The illuminance sensor is removed: its
+    reading is not available with the new sign-in.
     """
     if entry.version == 1:
 
@@ -100,3 +100,14 @@ async def async_migrate_entry(hass: HomeAssistant, entry: CowayConfigEntry) -> N
         await er.async_migrate_entries(hass, entry.entry_id, _migrate_unique_id)
         hass.config_entries.async_update_entry(entry, version=2)
         _LOGGER.info("Migrated Coway config entry %s to version 2", entry.entry_id)
+
+    if entry.version == 2:
+        ent_reg = er.async_get(hass)
+        for entity_entry in er.async_entries_for_config_entry(ent_reg, entry.entry_id):
+            if (
+                entity_entry.domain == Platform.SENSOR
+                and entity_entry.unique_id.endswith("_lux")
+            ):
+                ent_reg.async_remove(entity_entry.entity_id)
+        hass.config_entries.async_update_entry(entry, version=3)
+        _LOGGER.info("Migrated Coway config entry %s to version 3", entry.entry_id)

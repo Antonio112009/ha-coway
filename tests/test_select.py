@@ -31,9 +31,7 @@ def test_common_selects_always_present() -> None:
 
 def test_light_mode_present_for_250s() -> None:
     """250S model gets a light_mode select."""
-    purifier = make_purifier(
-        model="Airmega 250S", model_code="250S", product_name="Airmega 250S"
-    )
+    purifier = make_purifier(model="Airmega 250S", model_code="250S")
     descs = _get_select_descriptions(purifier)
     keys = [d.key for d in descs]
     assert "light_mode" in keys
@@ -41,9 +39,7 @@ def test_light_mode_present_for_250s() -> None:
 
 def test_light_mode_present_for_icons() -> None:
     """IconS model gets a light_mode select."""
-    purifier = make_purifier(
-        model="Airmega IconS", model_code="IconS", product_name="Airmega IconS"
-    )
+    purifier = make_purifier(model="Airmega IconS", model_code="IconS")
     descs = _get_select_descriptions(purifier)
     keys = [d.key for d in descs]
     assert "light_mode" in keys
@@ -59,9 +55,7 @@ def test_light_mode_absent_for_ap1512hhs() -> None:
 
 def test_250s_light_mode_options() -> None:
     """250S light_mode has on/off/aqi_off options (no half_off)."""
-    purifier = make_purifier(
-        model="Airmega 250S", model_code="250S", product_name="Airmega 250S"
-    )
+    purifier = make_purifier(model="Airmega 250S", model_code="250S")
     descs = _get_select_descriptions(purifier)
     light_desc = next(d for d in descs if d.key == "light_mode")
     assert light_desc.options == ["on", "off", "aqi_off"]
@@ -69,9 +63,7 @@ def test_250s_light_mode_options() -> None:
 
 def test_icons_light_mode_options() -> None:
     """IconS light_mode has on/off/aqi_off/half_off options."""
-    purifier = make_purifier(
-        model="Airmega IconS", model_code="IconS", product_name="Airmega IconS"
-    )
+    purifier = make_purifier(model="Airmega IconS", model_code="IconS")
     descs = _get_select_descriptions(purifier)
     light_desc = next(d for d in descs if d.key == "light_mode")
     assert light_desc.options == ["on", "off", "aqi_off", "half_off"]
@@ -155,7 +147,6 @@ def test_light_mode_current_fn() -> None:
     purifier = make_purifier(
         model="Airmega 250S",
         model_code="250S",
-        product_name="Airmega 250S",
         light_mode=2,
     )
     descs = _get_select_descriptions(purifier)
@@ -191,7 +182,6 @@ async def test_light_mode_select_for_250s(hass: HomeAssistant) -> None:
         make_purifier(
             model="Airmega 250S",
             model_code="250S",
-            product_name="Airmega 250S",
             light_mode=0,
         )
     )

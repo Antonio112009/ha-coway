@@ -28,7 +28,7 @@ This integration adds your Coway purifiers as Home Assistant devices, with suppo
 - Native Home Assistant config flow
 - Home Assistant Marketplace and HACS installation by repository link
 - Multiple purifiers supported under one Coway account
-- Configurable cloud polling interval from 30 to 600 seconds
+- Configurable cloud polling interval from 60 to 600 seconds
 - Model-aware entities so unsupported controls are not created
 
 ## Screenshots
@@ -47,7 +47,7 @@ This integration adds your Coway purifiers as Home Assistant devices, with suppo
   <tr>
     <td align="center" valign="top" width="50%">
       <img src="https://raw.githubusercontent.com/Antonio112009/ha-coway/main/docs/images/pm10-history.png" alt="PM10 history graph over 24 hours" width="400"><br>
-      <sub><b>Particulate sensors</b>: PM10 (and PM2.5 where the model has it) with long-term statistics</sub>
+      <sub><b>Particulate sensors</b>: PM10 and PM2.5 with long-term statistics, on models that report concentrations</sub>
     </td>
     <td align="center" valign="top" width="50%">
       <img src="https://raw.githubusercontent.com/Antonio112009/ha-coway/main/docs/images/integration.png" alt="Coway integration page with one account hub and one Airmega 400S purifier" width="400"><br>
@@ -56,18 +56,40 @@ This integration adds your Coway purifiers as Home Assistant devices, with suppo
   </tr>
 </table>
 
-## Upgrading from 1.5
+## Upgrading to 2.0
 
-Home Assistant installs [pycoway 4.1.0](https://pypi.org/project/pycoway/4.1.0/)
-automatically when you update the integration and restart. Keep your existing
-Coway entry, entity IDs and automations. You do not need to pair the purifiers
-again. Only standalone Python scripts that call pycoway directly need the
-[4.0 API migration guide](https://github.com/Antonio112009/pycoway/blob/v4.0.0/README.md#migrating-from-3x-to-40).
+Coway replaced the password login for integrations with a sign-in that you
+approve on your phone or in a browser. Version 2.0 uses it.
+
+> [!WARNING]
+> Coway is switching the old login off, and version 1.x stops working with it:
+> - **Since December 23, 2026, 15:00 UTC** new password logins are blocked. Version 1.x can fail after a restart of Home Assistant.
+> - **On December 30, 2026, 15:00 UTC** the old login shuts down completely and every 1.x installation disconnects.
+
+- **Sign in once after the update.** Home Assistant shows a **Sign in to
+  Coway again** prompt. Follow it, approve the request, and the integration
+  continues with your existing devices, entity IDs and automations.
+- **Your password is no longer stored.** The saved username and password are
+  removed from Home Assistant when you sign in.
+- **Some values are gone.** Coway does not provide the purifier's firmware
+  version, the light sensor reading, a VOC level or an air quality index to
+  integrations, so the **Illuminance**, **VOC** and **Air quality index**
+  sensors and the firmware version on the device page are removed.
+- **No PM numbers on some models.** On the Airmega 400S, 300S, Mighty S and
+  C-Mighty the **PM2.5** and **PM10** sensors are removed, because those
+  numbers were never real concentrations. Use **Indoor air quality** in
+  automations instead. See [Supported models](#supported-models).
+- **Polling is at least 60 seconds.** A shorter interval you set earlier is
+  raised to 60.
+
+Home Assistant installs [pycoway 5.0.0](https://pypi.org/project/pycoway/5.0.0/)
+automatically when you update the integration and restart.
 
 ## Requirements
 
 - Home Assistant 2026.12 or newer
 - A Coway account that can sign in to the IoCare+ app
+- A phone or a browser to approve the sign-in
 - At least one purifier already registered in IoCare+
 
 > [!NOTE]
@@ -100,30 +122,31 @@ You can also use the [HACS repository link](https://my.home-assistant.io/redirec
 
 Or manually: go to **Settings** > **Devices & Services** > **Add Integration** and search for **Coway**.
 
-During setup, you will be asked for:
+Setup signs you in with Coway ID. You never type your Coway password into
+Home Assistant:
 
-- Your Coway username
-- Your Coway password
-- Whether to enable **Skip password change prompt** (enabled by default)
+1. Home Assistant shows a link and a short code.
+2. Open the link on your phone or in a browser and sign in to Coway.
+3. Check that the page shows the same code, then approve the request.
+4. Home Assistant continues by itself and adds your purifiers.
 
-<p align="center">
-  <img src="https://raw.githubusercontent.com/Antonio112009/ha-coway/main/docs/images/setup.png" alt="Coway Account setup form with username, password and the Skip password change prompt checkbox" width="420">
-</p>
+The code is valid for a limited time. If it runs out, start the setup again.
 
-> [!CAUTION]
-> Coway may prompt you to change your password if it hasn't been updated in a while. During setup, you can select **Skip password change** to bypass this. If you don't skip, you'll need to update your password in the IoCare+ app first, then re-authenticate the integration in Home Assistant.
+> [!NOTE]
+> A Coway account keeps up to five sign-ins of this integration. A sixth one
+> replaces the oldest. Deleting the integration in Home Assistant signs it out.
 
-After setup, you can adjust the polling interval from **Settings** > **Devices & Services** > **Coway** > **Configure**. The default is `60` seconds, and the allowed range is `30` to `600` seconds.
+After setup, you can adjust the polling interval from **Settings** > **Devices & Services** > **Coway** > **Configure**. The default is `60` seconds, and the allowed range is `60` to `600` seconds. Coway allows one request per purifier per minute.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/Antonio112009/ha-coway/main/docs/images/options.png" alt="Coway options dialog with the polling interval set to 60 seconds" width="420">
 </p>
 
-To change the password, the username, or the password-change setting later, use **Reconfigure** from the integration menu. Purifiers added to your Coway account later appear on the next poll without a reload, and a purifier that is no longer in your account can be deleted from its device page.
+To sign in again, or to move the integration to another Coway account, use **Reconfigure** from the integration menu. Purifiers added to your Coway account later appear on the next poll without a reload, and a purifier that is no longer in your account can be deleted from its device page.
 
 ## Removing the integration
 
-1. Go to **Settings** > **Devices & Services** > **Coway**, open the integration menu and select **Delete**.
+1. Go to **Settings** > **Devices & Services** > **Coway**, open the integration menu and select **Delete**. This also signs Home Assistant out of your Coway account.
 2. If you installed it from the Marketplace or HACS, uninstall Coway there as well. For a manual installation, delete `config/custom_components/ha_coway`.
 3. Restart Home Assistant.
 
@@ -136,7 +159,7 @@ Each purifier is exposed as a device in Home Assistant. The exact entity set dep
 | `Fan` | The purifier itself, named after the device, with power, speed control, and preset modes |
 | `Select` | `Off timer`, `Smart mode sensitivity`, `Pre-filter wash frequency`, `Light mode` |
 | `Switch` | `Light`, `Button lock` |
-| `Sensor` | `Indoor air quality`, `Air quality index`, `PM2.5`, `PM10`, `CO2`, `VOC`, `Illuminance`, filter-life sensors, `Timer remaining` |
+| `Sensor` | `Indoor air quality`, `PM2.5`, `PM10`, `CO2`, filter-life sensors, `Timer remaining` |
 | `Binary sensor` | `Network` |
 
 ### Supported models
@@ -146,16 +169,18 @@ The integration detects the model family and only creates the controls that mode
 | Model | Preset modes | Light control | Button lock | Filter-life sensors |
 |-------|--------------|---------------|:-----------:|---------------------|
 | Airmega 400S | `Auto`, `Night`, `Auto (Eco)`¹ | `Light` switch | — | `Pre-filter`, `MAX2 filter` |
+| Airmega 300S | `Auto`, `Night`, `Auto (Eco)`¹ | `Light` switch | — | `Pre-filter`, `MAX2 filter` |
+| Airmega 450S | `Auto`, `Night`, `Rapid` (Turbo), `Eco` | `Light` switch | — | `Pre-filter`, `MAX2 filter` |
 | Airmega IconS | `Auto`, `Night`, `Auto (Eco)`¹ | `Light mode` select: On, Off, AQI off, Half off | — | `Pre-filter`, `MAX2 filter` |
 | Airmega 250S | `Auto`, `Night`, `Rapid`, `Auto (Eco)`¹ | `Light mode` select: On, Off, AQI off | ✅ | `Pre-filter`, `MAX2 filter` |
-| AP-1512HHS | `Auto`, `Eco` | `Light` switch | — | `Pre-filter`, `MAX2 filter` |
+| Mighty S (AP-1512HHS, AP-1519P) | `Auto`, `Eco` | `Light` switch | — | `Pre-filter`, `MAX2 filter` |
 | AP-1512HHS UK/EU | `Auto`, `Eco` | `Light` switch | — | `Charcoal filter`, `HEPA filter`² |
 | Other models (default behavior) | `Auto`, `Night`, `Auto (Eco)`¹ | `Light` switch | — | `Pre-filter`, `MAX2 filter` |
 
-¹ `Auto (Eco)` is listed only while the purifier reports that it is running in eco auto mode.<br>
+¹ `Auto (Eco)` is listed only while the purifier runs in eco. It enters eco by itself in auto mode, so the mode cannot be chosen.<br>
 ² UK/EU variants of the AP-1512HHS also have no `Pre-filter wash frequency` select.
 
-`PM2.5` is not created for models that report the generic `AIRMEGA` product name, because they have no dedicated PM2.5 sensor; `PM10` is still available.
+`PM2.5` and `PM10` are not created for the Airmega 400S (AP-2015E), 300S (AP-1515G), Mighty S (AP-1512HHS, AP-1519P) and C-Mighty. Their particle sensor reports relative values, not µg/m³, so Coway asks integrations to show only the grade the purifier calculates. That grade is the `Indoor air quality` sensor, and it matches the indicator light on the purifier.
 
 > [!NOTE]
 > Only supported entities are created. If the Coway API does not provide a value for a given sensor or control, that entity is omitted automatically.
@@ -194,11 +219,12 @@ cards:
 
 ## Troubleshooting
 
-### Authentication fails
+### Sign-in fails
 
-- Confirm the same username and password work in the IoCare+ app.
-- If Coway is forcing a password rotation, enable **Skip password change prompt** during setup or update the password in the app first.
-- If authentication stops working later, use **Reconfigure** from the integration menu or follow the re-authentication prompt in Home Assistant.
+- Confirm that you can sign in to the IoCare+ app with the same account.
+- Approve the request before the code runs out, and check that the code on the Coway page matches the one in Home Assistant.
+- If Home Assistant later asks you to sign in again, follow the prompt. This happens when the sign-in has expired, was removed from the account, or was replaced by a newer one.
+- When you sign in again, use the same Coway account. To switch accounts, use **Reconfigure**.
 
 ### Some entities are missing
 
@@ -212,16 +238,22 @@ Filter details are cached for up to ten minutes. A physical filter reset can
 take that long to appear. If a single purifier fails to respond, the others
 continue to update.
 
+### Timer remaining moves in steps
+
+A purifier sends its status to Coway only when something changes. While an off
+timer is running, the integration asks it to report every ten minutes, which is
+the most Coway allows, so `Timer remaining` can be up to about ten minutes behind.
+
 ### Updates feel slow
 
-- Lower the polling interval in the integration options.
-- Keep in mind that lower intervals create more API traffic to Coway.
+- The shortest polling interval is 60 seconds. Coway does not accept more frequent requests, and purifiers report their state to Coway less often than once a minute.
+- After a command from Home Assistant the state is refreshed a few seconds later, without waiting for the next poll.
 
 ## Support
 
 If you find a bug or a device-specific incompatibility, open an issue on [GitHub](https://github.com/Antonio112009/ha-coway/issues).
 
-If possible, attach Home Assistant diagnostics for the Coway integration with the report. This integration supports diagnostics export, and sensitive fields such as your username, password, and device identifiers are redacted automatically.
+If possible, attach Home Assistant diagnostics for the Coway integration with the report. This integration supports diagnostics export, and sensitive fields such as your sign-in tokens and device identifiers are redacted automatically.
 
 To download diagnostics in Home Assistant, open `Settings > Devices & Services > Coway`, then use the integration menu to download diagnostics before filing the issue.
 

@@ -1,49 +1,24 @@
 {
   "config": {
     "step": {
-      "user": {
-        "title": "Coway Account",
-        "description": "Enter your Coway account credentials.",
-        "data": {
-          "username": "Username",
-          "password": "Password",
-          "skip_password_change": "Skip password change prompt"
-        },
-        "data_description": {
-          "skip_password_change": "Coway requires a password change every 60 days. Enabling this lets Home Assistant continue logging in without interruption. Your password is not changed — the prompt is simply dismissed. Disable only if you want Coway to enforce the password rotation."
-        }
-      },
       "reauth_confirm": {
-        "title": "Re-authenticate Coway",
-        "description": "Authentication for {username} is no longer valid. Please enter the new password.",
-        "data": {
-          "password": "Password",
-          "skip_password_change": "Skip password change prompt"
-        }
-      },
-      "reconfigure": {
-        "title": "Update Coway account",
-        "description": "Update the credentials used for {username}. Enter a different username to move this integration to another Coway account.",
-        "data": {
-          "username": "Username",
-          "password": "Password",
-          "skip_password_change": "Skip password change prompt"
-        },
-        "data_description": {
-          "skip_password_change": "Coway requires a password change every 60 days. Enabling this lets Home Assistant continue logging in without interruption."
-        }
+        "title": "Sign in to Coway again",
+        "description": "Home Assistant is no longer signed in to your Coway account. Select Submit to get a new sign-in code, then approve it with the same Coway account."
       }
     },
-    "error": {
-      "cannot_connect": "Failed to connect",
-      "invalid_auth": "Invalid authentication",
-      "password_expired": "Coway is requesting a password change because the password has not been changed for 60 days or more. Change your password in the Coway app or enable the 'Skip password change prompt' option.",
-      "unknown": "Unexpected error"
+    "progress": {
+      "wait_for_approval": "Open {url} on your phone or in a browser and sign in to Coway.\n\nCheck that the page shows the code **{code}**, then approve the request. Home Assistant continues by itself."
     },
     "abort": {
       "already_configured": "Account is already configured",
       "reauth_successful": "Re-authentication was successful",
-      "reconfigure_successful": "Re-configuration was successful"
+      "reconfigure_successful": "Re-configuration was successful",
+      "sign_in_declined": "The sign-in was declined on the Coway page.",
+      "sign_in_expired": "The sign-in code expired before it was approved. Start again to get a new code.",
+      "sign_in_refused": "Coway did not accept the sign-in. Try again later.",
+      "wrong_account": "You signed in with a different Coway account. Sign in with the account this integration was set up with, or use Reconfigure to switch accounts.",
+      "cannot_connect": "Failed to connect",
+      "unknown": "Unexpected error"
     }
   },
   "options": {
@@ -53,20 +28,20 @@
           "polling_interval": "Polling interval (seconds)"
         },
         "data_description": {
-          "polling_interval": "How often to poll the Coway API for updates. Lower values give faster updates but increase API load. Default is 60 seconds."
+          "polling_interval": "How often to ask Coway for updates, from 60 to 600 seconds. Coway allows one request per purifier per minute, and purifiers report their state less often than that."
         }
       }
     }
   },
   "exceptions": {
     "auth_failed": {
-      "message": "Authentication failed. Please re-configure the integration."
+      "message": "The Coway sign-in is no longer valid. Sign in again."
     },
     "command_failed": {
       "message": "Failed to {action}: {error}"
     },
-    "password_expired": {
-      "message": "Coway is requesting a password change because the password has not been changed for 60 days or more. Change your password in the Coway app or enable the 'Skip password change prompt' option."
+    "sign_in_required": {
+      "message": "Sign in to Coway again to keep using this integration."
     }
   },
   "entity": {
@@ -93,13 +68,7 @@
         "name": "PM10"
       },
       "co2": {
-        "name": "CO\u2082"
-      },
-      "voc": {
-        "name": "VOC"
-      },
-      "aqi": {
-        "name": "Air quality index"
+        "name": "CO₂"
       },
       "pre_filter": {
         "name": "Pre-filter"
@@ -118,9 +87,6 @@
       },
       "timer_remaining": {
         "name": "Timer remaining"
-      },
-      "lux": {
-        "name": "Illuminance"
       },
       "indoor_aq": {
         "name": "Indoor air quality",

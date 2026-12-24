@@ -10,11 +10,12 @@ from unittest.mock import AsyncMock, patch
 
 from homeassistant.config_entries import SOURCE_USER
 from homeassistant.core import HomeAssistant
+from homeassistant.data_entry_flow import FlowResultType
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.ha_coway.const import DOMAIN
 
-from .conftest import MOCK_ENTRY_DATA, MOCK_USER_INPUT, mock_purifier_data
+from .conftest import MOCK_ENTRY_DATA, mock_purifier_data
 
 
 async def test_coordinator_passes_ha_timezone(hass: HomeAssistant) -> None:
@@ -32,21 +33,22 @@ async def test_coordinator_passes_ha_timezone(hass: HomeAssistant) -> None:
     assert client_class.call_args.kwargs["timezone"] == "Europe/London"
 
 
-async def test_config_flow_passes_ha_timezone(hass: HomeAssistant) -> None:
-    """The client that validates credentials uses HA's timezone too."""
+async def test_config_flow_passes_ha_timezone(
+    hass: HomeAssistant, mock_device_flow: AsyncMock
+) -> None:
+    """The client that checks the account uses HA's timezone too."""
     await hass.config.async_set_time_zone("Asia/Seoul")
     with (
         patch("custom_components.ha_coway.config_flow.CowayClient") as client_class,
-        patch("custom_components.ha_coway.async_setup_entry", return_value=True),
+        patch("custom_components.ha_coway.async_setup_entry", return_value=None),
     ):
-        client = client_class.return_value
-        client.__aenter__ = AsyncMock(return_value=client)
-        client.__aexit__ = AsyncMock(return_value=False)
+        client_class.return_value.login = AsyncMock()
+        client_class.return_value.email = None
         result = await hass.config_entries.flow.async_init(
             DOMAIN, context={"source": SOURCE_USER}
         )
-        await hass.config_entries.flow.async_configure(
-            result["flow_id"], user_input=MOCK_USER_INPUT
-        )
+        if result["type"] is FlowResultType.SHOW_PROGRESS_DONE:
+            result = await hass.config_entries.flow.async_configure(result["flow_id"])
+        assert result["type"] is FlowResultType.CREATE_ENTRY
 
     assert client_class.call_args.kwargs["timezone"] == "Asia/Seoul"

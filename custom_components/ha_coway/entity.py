@@ -16,6 +16,7 @@ from pycoway import CowayError, CowayPurifier, PurifierDevice
 
 from .const import COMMAND_REFRESH_DELAY, DOMAIN
 from .coordinator import CowayConfigEntry, CowayDataUpdateCoordinator
+from .devices import model_name
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -43,15 +44,8 @@ class CowayEntity(CoordinatorEntity[CowayDataUpdateCoordinator]):
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, device_id)},
             manufacturer="Coway",
-            # pycoway leaves ``model`` unset on the IoT path; fall back to
-            # the other identity fields so the device registry shows something.
-            model=(
-                purifier.device_attr.model
-                or purifier.device_attr.prod_name_full
-                or purifier.device_attr.model_code
-            ),
+            model=model_name(purifier.device_attr),
             name=purifier.device_attr.name,
-            sw_version=purifier.mcu_version,
         )
 
     @property

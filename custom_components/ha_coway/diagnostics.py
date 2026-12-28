@@ -9,25 +9,27 @@ from homeassistant.components.diagnostics import async_redact_data
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import HomeAssistant
 
+from .const import CONF_TOKENS
 from .coordinator import CowayConfigEntry
 
 TO_REDACT = {
     CONF_PASSWORD,
     CONF_USERNAME,
+    # The whole sign-in, and the pieces of it in case one is ever logged
+    # outside that key.
+    CONF_TOKENS,
     "token",
     "access_token",
     "refresh_token",
+    "id_token",
     "client_secret",
+    # Pre-release entries can hold a client id that is not public.
+    "client_id",
     "name",
     "title",
     "unique_id",
     "device_id",
     "place_id",
-    # Coway order/contract number and the location codes Coway uses for
-    # outdoor air quality (administrative district, monitoring station).
-    "order_no",
-    "admdong_cd",
-    "station_cd",
 }
 
 

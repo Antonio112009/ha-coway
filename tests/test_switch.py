@@ -30,27 +30,21 @@ def test_light_switch_supported_for_ap1512hhs() -> None:
 
 def test_light_switch_excluded_for_250s() -> None:
     """Light switch is excluded for 250S (uses light_mode select instead)."""
-    purifier = make_purifier(
-        model="Airmega 250S", model_code="250S", product_name="Airmega 250S"
-    )
+    purifier = make_purifier(model="Airmega 250S", model_code="250S")
     light_desc = SWITCH_DESCRIPTIONS[0]
     assert _is_switch_supported(light_desc, purifier) is False
 
 
 def test_light_switch_excluded_for_icons() -> None:
     """Light switch is excluded for IconS (uses light_mode select instead)."""
-    purifier = make_purifier(
-        model="Airmega IconS", model_code="IconS", product_name="Airmega IconS"
-    )
+    purifier = make_purifier(model="Airmega IconS", model_code="IconS")
     light_desc = SWITCH_DESCRIPTIONS[0]
     assert _is_switch_supported(light_desc, purifier) is False
 
 
 def test_button_lock_supported_for_250s() -> None:
     """Button lock switch is available for 250S."""
-    purifier = make_purifier(
-        model="Airmega 250S", model_code="250S", product_name="Airmega 250S"
-    )
+    purifier = make_purifier(model="Airmega 250S", model_code="250S")
     lock_desc = SWITCH_DESCRIPTIONS[1]  # button_lock
     assert _is_switch_supported(lock_desc, purifier) is True
 
@@ -64,9 +58,7 @@ def test_button_lock_not_supported_for_others() -> None:
 
 def test_button_lock_not_supported_for_400s() -> None:
     """Button lock switch is not available for 400S."""
-    purifier = make_purifier(
-        model="Airmega 400S", model_code="400S", product_name="Airmega 400S"
-    )
+    purifier = make_purifier(model="Airmega 400S", model_code="400S")
     lock_desc = SWITCH_DESCRIPTIONS[1]
     assert _is_switch_supported(lock_desc, purifier) is False
 
@@ -89,7 +81,6 @@ async def test_250s_has_lock_no_light(hass: HomeAssistant) -> None:
         make_purifier(
             model="Airmega 250S",
             model_code="250S",
-            product_name="Airmega 250S",
         )
     )
     await setup_coway_integration(hass, data)
@@ -143,7 +134,6 @@ async def test_button_lock_state_on(hass: HomeAssistant) -> None:
         make_purifier(
             model="Airmega 250S",
             model_code="250S",
-            product_name="Airmega 250S",
             button_lock=1,
         )
     )
@@ -159,7 +149,6 @@ async def test_button_lock_state_off(hass: HomeAssistant) -> None:
         make_purifier(
             model="Airmega 250S",
             model_code="250S",
-            product_name="Airmega 250S",
             button_lock=0,
         )
     )

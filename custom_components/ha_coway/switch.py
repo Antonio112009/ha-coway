@@ -10,10 +10,15 @@ from homeassistant.components.switch import SwitchEntity, SwitchEntityDescriptio
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
-from pycoway import CowayPurifier, DeviceAttributes, PurifierDevice
+from pycoway import (
+    CowayPurifier,
+    DeviceAttributes,
+    PurifierDevice,
+    capabilities_for,
+)
 
 from .coordinator import CowayConfigEntry, CowayDataUpdateCoordinator
-from .devices import FAMILY_250S, detect_family, uses_light_mode_select
+from .devices import uses_light_mode_select
 from .entity import (
     CowayEntity,
     async_remove_stale_entities,
@@ -47,7 +52,7 @@ SWITCH_DESCRIPTIONS: tuple[CowaySwitchEntityDescription, ...] = (
         entity_category=EntityCategory.CONFIG,
         is_on_fn=lambda p: p.button_lock == 1 if p.button_lock is not None else None,
         set_fn=lambda device, enabled: device.set_button_lock(enabled),
-        is_supported=lambda attr: detect_family(attr) == FAMILY_250S,
+        is_supported=lambda attr: capabilities_for(attr).button_lock,
     ),
 )
 

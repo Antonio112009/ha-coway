@@ -64,7 +64,7 @@ async def test_late_sensor_added_once(hass: HomeAssistant) -> None:
 
 async def test_250s_product_code_selects_multi_mode_light(hass: HomeAssistant) -> None:
     """The AP-1720G code alone is enough for the 250S light select."""
-    purifier = make_purifier(model=None, model_code="AP-1720G", product_name=None)
+    purifier = make_purifier(model=None, model_code="AP-1720G")
     await setup_coway_integration(hass, make_purifier_data(purifier))
     registry = er.async_get(hass)
     assert registry.async_get_entity_id("select", "ha_coway", "ABC123_light_mode")

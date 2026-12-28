@@ -19,9 +19,7 @@ from .const import COMMAND_CHAIN_DELAY
 from .coordinator import CowayConfigEntry, CowayDataUpdateCoordinator
 from .devices import (
     FAMILY_250S,
-    FAMILY_AP_1512HHS,
     MODEL_250S_AUTO_ECO_SPEED,
-    MODEL_250S_HIDDEN_SPEEDS,
     PRESET_AUTO,
     PRESET_AUTO_ECO,
     PRESET_ECO,
@@ -36,7 +34,9 @@ PARALLEL_UPDATES = 1  # Serialize cloud control commands
 SPEED_RANGE = (1, 3)
 _MODE_TO_API: dict[str, Literal["auto", "eco", "night", "rapid"]] = {
     PRESET_AUTO: "auto",
-    PRESET_AUTO_ECO: "eco",
+    # The purifier enters eco by itself in auto mode and does not accept it
+    # as a command.
+    PRESET_AUTO_ECO: "auto",
     PRESET_ECO: "eco",
     PRESET_NIGHT: "night",
     PRESET_RAPID: "rapid",
@@ -85,14 +85,8 @@ class CowayFan(CowayEntity, FanEntity):
     @property
     def preset_modes(self) -> list[str]:
         """Return the available preset modes based on purifier model."""
-        purifier = self.purifier
-        family = detect_family(purifier.device_attr)
-
-        modes = list(purifier.capabilities.modes)
-        if family == FAMILY_250S:
-            if purifier.fan_speed == MODEL_250S_AUTO_ECO_SPEED:
-                modes.insert(1, PRESET_AUTO_ECO)
-        elif family != FAMILY_AP_1512HHS and purifier.eco_mode:
+        modes = list(self.purifier.capabilities.modes)
+        if self.preset_mode == PRESET_AUTO_ECO:
             modes.insert(1, PRESET_AUTO_ECO)
         return modes
 
@@ -106,12 +100,9 @@ class CowayFan(CowayEntity, FanEntity):
         """Return the current speed as a percentage."""
         if not self.is_on or self.purifier.fan_speed is None:
             return 0
-        # 250S reports speed 5 (rapid) and 9 (smart eco) which are not
-        # user-selectable speeds — show 0% to match the IoCare app.
-        if (
-            detect_family(self.purifier.device_attr) == FAMILY_250S
-            and self.purifier.fan_speed in MODEL_250S_HIDDEN_SPEEDS
-        ):
+        # Models also report speeds that cannot be selected, such as 0 for
+        # quiet and 5 for rapid. Show 0% for them to match the IoCare app.
+        if not SPEED_RANGE[0] <= self.purifier.fan_speed <= SPEED_RANGE[1]:
             return 0
         # Auto eco mode has no meaningful speed level
         if self.preset_mode == PRESET_AUTO_ECO:
@@ -121,14 +112,7 @@ class CowayFan(CowayEntity, FanEntity):
     @property
     def preset_mode(self) -> str | None:
         """Return the current preset mode."""
-        purifier = self.purifier
-        family = detect_family(purifier.device_attr)
-
-        if family == FAMILY_AP_1512HHS:
-            return _detect_ap_1512hhs_preset(purifier)
-        if family == FAMILY_250S:
-            return _detect_250s_preset(purifier)
-        return _detect_default_preset(purifier)
+        return _detect_preset(self.purifier)
 
     async def async_turn_on(
         self,
@@ -213,34 +197,22 @@ class CowayFan(CowayEntity, FanEntity):
         self._schedule_refresh()
 
 
-def _detect_ap_1512hhs_preset(purifier: CowayPurifier) -> str | None:
-    """Return the active preset for an AP-1512HHS purifier."""
-    if purifier.auto_mode:
-        return PRESET_AUTO
-    if purifier.eco_mode:
-        return PRESET_ECO
-    return None
-
-
-def _detect_250s_preset(purifier: CowayPurifier) -> str | None:
-    """Return the active preset for an Airmega 250S purifier."""
-    if purifier.fan_speed == MODEL_250S_AUTO_ECO_SPEED:
+def _detect_preset(purifier: CowayPurifier) -> str | None:
+    """Return the active preset, or None while the speed is set by hand."""
+    if (
+        detect_family(purifier.device_attr) == FAMILY_250S
+        and purifier.fan_speed == MODEL_250S_AUTO_ECO_SPEED
+    ):
         return PRESET_AUTO_ECO
-    if purifier.auto_mode:
-        return PRESET_AUTO
-    if purifier.night_mode:
-        return PRESET_NIGHT
-    if purifier.rapid_mode:
-        return PRESET_RAPID
-    return None
-
-
-def _detect_default_preset(purifier: CowayPurifier) -> str | None:
-    """Return the active preset for default (400S/IconS/other) purifiers."""
+    modes = purifier.capabilities.modes
     if purifier.eco_mode:
-        return PRESET_AUTO_ECO
-    if purifier.auto_mode:
-        return PRESET_AUTO
-    if purifier.night_mode:
-        return PRESET_NIGHT
+        # Selectable on some models, entered by the purifier itself on others.
+        return PRESET_ECO if PRESET_ECO in modes else PRESET_AUTO_ECO
+    for preset, active in (
+        (PRESET_AUTO, purifier.auto_mode),
+        (PRESET_NIGHT, purifier.night_mode),
+        (PRESET_RAPID, purifier.rapid_mode),
+    ):
+        if active and preset in modes:
+            return preset
     return None

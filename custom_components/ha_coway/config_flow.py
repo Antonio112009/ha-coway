@@ -10,7 +10,10 @@ from __future__ import annotations
 import asyncio
 import logging
 import uuid
+from base64 import b64encode
 from collections.abc import Mapping
+from contextlib import suppress
+from html import escape
 from typing import Any
 
 import probatio as vol
@@ -22,6 +25,8 @@ from homeassistant.config_entries import (
     ConfigFlowResult,
     OptionsFlowWithReload,
 )
+from homeassistant.core import callback
+from homeassistant.data_entry_flow import UnknownFlow
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from pycoway import (
     AuthorizationDenied,
@@ -94,6 +99,8 @@ class CowayConfigFlow(ConfigFlow, domain=DOMAIN):
         self._device_flow: CowayDeviceFlow | None = None
         self._authorization: DeviceAuthorization | None = None
         self._login_task: asyncio.Task[DeviceFlowTokens] | None = None
+        self._waiting = False
+        self._deadline = 0.0
         self._tokens: DeviceFlowTokens | None = None
         self._email: str | None = None
         self._abort_reason = "cannot_connect"
@@ -170,6 +177,7 @@ class CowayConfigFlow(ConfigFlow, domain=DOMAIN):
         assert authorization is not None  # noqa: S101 - set together with the flow
 
         if self._login_task is None:
+            self._deadline = self.hass.loop.time() + authorization.expires_in
             self._login_task = self.hass.async_create_task(
                 self._device_flow.wait_for_tokens(authorization)
             )
@@ -177,25 +185,54 @@ class CowayConfigFlow(ConfigFlow, domain=DOMAIN):
         if self._login_task.done():
             if (failure := self._login_task.exception()) is not None:
                 self._abort_reason = _abort_reason(failure)
-                return self.async_show_progress_done(next_step_id="sign_in_failed")
+                return self.async_external_step_done(next_step_id="sign_in_failed")
             self._tokens = self._login_task.result()
-            return self.async_show_progress_done(next_step_id="finish")
+            return self.async_external_step_done(next_step_id="finish")
 
-        return self.async_show_progress(
+        if not self._waiting:
+            self._waiting = True
+            self._login_task.add_done_callback(self._async_sign_in_done)
+
+        url = authorization.verification_uri_complete or authorization.verification_uri
+        # An external step leaves out the large spinner of a progress step. With
+        # a real URL the dialog would open the page at once, before the user can
+        # see the code or choose the phone, so the link is in the text instead.
+        return self.async_external_step(
             step_id="device",
-            progress_action="wait_for_approval",
+            url="",
             description_placeholders={
-                "url": authorization.verification_uri_complete
-                or authorization.verification_uri,
+                "url": url,
                 "code": authorization.user_code,
+                "minutes": str(authorization.expires_in // 60),
+                "timer": _timer(round(self._deadline - self.hass.loop.time())),
+                "qr_code": _qr_code(url),
+                # Translations may not contain HTML themselves.
+                "center": "<center>",
+                "center_end": "</center>",
             },
-            progress_task=self._login_task,
         )
+
+    @callback
+    def _async_sign_in_done(self, task: asyncio.Task[DeviceFlowTokens]) -> None:
+        """Move the dialog on once the user has approved or the code expired."""
+        if not task.cancelled():
+            self.hass.async_create_task(self._async_leave_device_step())
+
+    async def _async_leave_device_step(self) -> None:
+        """Run the device step again, unless the dialog was closed meanwhile."""
+        with suppress(UnknownFlow):
+            await self.hass.config_entries.flow.async_configure(self.flow_id)
+
+    @callback
+    def async_remove(self) -> None:
+        """Stop polling Coway when the dialog is closed."""
+        if self._login_task is not None:
+            self._login_task.cancel()
 
     async def async_step_sign_in_failed(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Leave the progress step after a sign-in that did not complete."""
+        """Leave the device step after a sign-in that did not complete."""
         return self.async_abort(reason=self._abort_reason)
 
     async def async_step_finish(
@@ -250,6 +287,48 @@ class CowayConfigFlow(ConfigFlow, domain=DOMAIN):
 
         self._abort_if_unique_id_configured()
         return self.async_create_entry(title=title, data=data)
+
+
+def _qr_code(url: str) -> str:
+    """Return the element the dialog's Markdown renders as a QR code.
+
+    It is a placeholder because translations may not contain HTML. A wider
+    code would not fit the dialog on a phone.
+    """
+    return f'<ha-qr-code data="{escape(url)}" width="140"></ha-qr-code>'
+
+
+def _timer(seconds: int) -> str:
+    """Return an image that counts down from ``seconds`` as mm:ss.
+
+    The dialog cannot run a timer and only redraws when the step changes, so
+    the image animates itself: each digit is a strip that moves up one row at
+    a time. The delay starts a strip at the right digit, and the last row
+    repeats the zero on which it stops. The colour is readable on light and
+    dark themes, because an image cannot follow the theme.
+    """
+    seconds = max(seconds, 1)
+    strips = ""
+    for x, step, base in ((0, 600, 10), (20, 60, 10), (50, 10, 6), (70, 1, 10)):
+        period = step * base
+        start = -seconds % period
+        rows = "".join(
+            f'<text y="{row * 40 + 30}">{digit}</text>'
+            for row, digit in enumerate([*reversed(range(base)), 0])
+        )
+        strips += (
+            f'<svg x="{x}" width="20" height="40">'
+            f'<g style="animation:m{base} {period}s steps({base}) -{start}s '
+            f'{(seconds + start) // period} forwards">{rows}</g></svg>'
+        )
+    image = (
+        '<svg xmlns="http://www.w3.org/2000/svg" width="90" height="40" '
+        'font-family="sans-serif" font-size="32" font-weight="bold" fill="#0288d1">'
+        "<style>@keyframes m10{to{transform:translateY(-400px)}}"
+        "@keyframes m6{to{transform:translateY(-240px)}}</style>"
+        f'{strips}<text x="40" y="29">:</text></svg>'
+    )
+    return f'<img src="data:image/svg+xml;base64,{b64encode(image.encode()).decode()}">'
 
 
 def _has_account_id(entry: ConfigEntry) -> bool:

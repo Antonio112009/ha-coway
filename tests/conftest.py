@@ -193,7 +193,7 @@ def mock_device_flow():
                 device_code="dev-code-1",
                 user_code="WXYZ-1234",
                 verification_uri="https://id.example.test/device",
-                verification_uri_complete="https://id.example.test/device?c=WXYZ-1234",
+                verification_uri_complete="https://id.example.test/device?c=WXYZ-1234&lang=en",
                 expires_in=600,
                 interval=5,
             )

@@ -3,13 +3,17 @@
 from __future__ import annotations
 
 import asyncio
+import re
+from base64 import b64decode
 from datetime import timedelta
 from unittest.mock import AsyncMock, patch
 
 import pytest
 from homeassistant.config_entries import SOURCE_USER
 from homeassistant.core import HomeAssistant
-from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.data_entry_flow import (
+    FlowResultType,
+)
 from pycoway import (
     AuthorizationDenied,
     AuthorizationExpired,
@@ -20,6 +24,7 @@ from pycoway import (
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.ha_coway import async_setup_entry as _real_setup_entry
+from custom_components.ha_coway import config_flow
 from custom_components.ha_coway.const import (
     CLIENT_ID,
     CONF_DEVICE_ID,
@@ -52,9 +57,9 @@ async def _finish(hass: HomeAssistant, result: dict) -> dict:
     A wait that resolves at once finishes inside the step that started it,
     so the result may already be final.
     """
-    if result["type"] is FlowResultType.SHOW_PROGRESS:
+    if result["type"] is FlowResultType.EXTERNAL_STEP:
         await hass.async_block_till_done()
-    elif result["type"] is not FlowResultType.SHOW_PROGRESS_DONE:
+    elif result["type"] is not FlowResultType.EXTERNAL_STEP_DONE:
         return result
     return await hass.config_entries.flow.async_configure(result["flow_id"])
 
@@ -99,7 +104,7 @@ async def test_code_and_link_are_shown_while_waiting(
     mock_coway_client: AsyncMock,
     mock_device_flow: AsyncMock,
 ) -> None:
-    """The progress step shows the code and the complete link."""
+    """The dialog shows the code and the complete link, also as a QR code."""
     approved = asyncio.Event()
 
     async def wait(_):
@@ -110,17 +115,63 @@ async def test_code_and_link_are_shown_while_waiting(
 
     result = await _start(hass)
 
-    assert result["type"] is FlowResultType.SHOW_PROGRESS
+    assert result["type"] is FlowResultType.EXTERNAL_STEP
     assert result["step_id"] == "device"
-    assert result["progress_action"] == "wait_for_approval"
+    assert not result["url"]
     assert result["description_placeholders"] == {
-        "url": "https://id.example.test/device?c=WXYZ-1234",
+        "url": "https://id.example.test/device?c=WXYZ-1234&lang=en",
         "code": "WXYZ-1234",
+        "minutes": "10",
+        "timer": config_flow._timer(600),
+        "center": "<center>",
+        "center_end": "</center>",
+        "qr_code": '<ha-qr-code data="https://id.example.test/device?c=WXYZ-1234'
+        '&amp;lang=en" width="140"></ha-qr-code>',
     }
 
     approved.set()
     result = await _finish(hass, result)
     assert result["type"] is FlowResultType.CREATE_ENTRY
+
+
+@pytest.mark.parametrize(
+    ("seconds", "digits"),
+    [(600, "0959"), (599, "0958"), (61, "0100"), (60, "0059"), (1, "0000")],
+)
+def test_timer_starts_at_the_time_left(seconds: int, digits: str) -> None:
+    """Each strip starts at its digit and stops when the code expires."""
+    source = config_flow._timer(seconds)
+    image = b64decode(source.split("base64,")[1].removesuffix('">')).decode()
+    strips = re.findall(
+        r"animation:m(\d+) (\d+)s steps\(\d+\) -(\d+)s (\d+) forwards", image
+    )
+    shown = ""
+    for strip in strips:
+        base, period, start, runs = map(int, strip)
+        shown += str(base - 1 - start * base // period)
+        assert runs * period - start == seconds
+    assert shown == digits
+
+
+async def test_reopened_dialog_shows_the_time_left(
+    hass: HomeAssistant,
+    mock_device_flow: AsyncMock,
+) -> None:
+    """The timer is computed again whenever the step is shown."""
+
+    async def wait(_):
+        await asyncio.Event().wait()
+
+    mock_device_flow.wait_for_tokens = AsyncMock(side_effect=wait)
+    result = await _start(hass)
+    flow_id = result["flow_id"]
+    assert result["description_placeholders"]["timer"] == config_flow._timer(600)
+
+    hass.config_entries.flow._progress[flow_id]._deadline -= 330
+    result = await hass.config_entries.flow.async_configure(flow_id)
+    assert result["description_placeholders"]["timer"] == config_flow._timer(270)
+
+    hass.config_entries.flow.async_abort(flow_id)
 
 
 async def test_closing_the_flow_stops_the_wait(
@@ -449,7 +500,7 @@ async def test_options_flow(hass: HomeAssistant) -> None:
 
 
 def test_every_flow_text_is_translated() -> None:
-    """Each abort reason and progress action has a text in both files."""
+    """Each abort reason and dialog has a text in both files."""
     import json
     import re
     from pathlib import Path
@@ -463,6 +514,15 @@ def test_every_flow_text_is_translated() -> None:
     for name in ("strings.json", "translations/en.json"):
         config = json.loads((component / name).read_text())["config"]
         assert reasons <= set(config["abort"]), name
-        progress = config["progress"]["wait_for_approval"]
-        assert "{url}" in progress and "{code}" in progress, name
-        assert "reauth_confirm" in config["step"], name
+        text = config["step"]["device"]["description"]
+        for placeholder in (
+            "url",
+            "code",
+            "qr_code",
+            "minutes",
+            "timer",
+            "center",
+            "center_end",
+        ):
+            assert f"{{{placeholder}}}" in text, name
+        assert {"device", "reauth_confirm"} <= set(config["step"]), name

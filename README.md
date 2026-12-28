@@ -13,6 +13,44 @@ Custom [Home Assistant](https://www.home-assistant.io/) integration for [Coway](
 
 This integration adds your Coway purifiers as Home Assistant devices, with support for fan control, preset modes, filter-life sensors, air-quality metrics, timer controls, and model-specific features such as light modes and button lock.
 
+> [!IMPORTANT]
+> **Update, December 2026: Coway has a new sign-in, and version 2.0 supports it.**
+>
+> Coway introduced a new sign-in for integrations and documented a device API
+> for them. Version 2.0 uses both and works with Home Assistant 2026.12 and newer.
+>
+> **Still on version 1.x?** Update before **December 30, 2026, 15:00 UTC**.
+> Coway shuts down the old login then, and every 1.x installation disconnects.
+> After the update, sign in once. Your devices and automations stay as they
+> are. See [Upgrading to 2.0](#upgrading-to-20).
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/Antonio112009/ha-coway/main/docs/images/setup.png" alt="Coway sign-in window in Home Assistant with a countdown, a short code, a QR code and a link" width="420"><br>
+  <sub><b>The new sign-in</b>: scan the QR code or open the link, check the code and approve. No password in Home Assistant.</sub>
+</p>
+
+## What works and what doesn't
+
+| Supported in 2.0 | |
+|---|---|
+| ✅ Sign-in | Coway ID with a QR code or a link |
+| ✅ Control | Power, three speeds, preset modes, off timer, lights, button lock, smart mode sensitivity, pre-filter wash frequency |
+| ✅ Air quality | The purifier's own grade, plus PM2.5, PM10 and CO2 on models that measure them |
+| ✅ Status | Filter life, light level, time left on the timer, connection and firmware version |
+
+| Not supported | |
+|---|---|
+| ❌ Password login | Coway is shutting it down. Only version 1.x used it |
+| ❌ PM2.5 and PM10 on the 400S, 300S, Mighty S and C-Mighty | Their sensor has no real µg/m³ values. Use `Indoor air quality` |
+| ❌ VOC and air quality index | Removed in 2.0 |
+| ❌ Instant updates | Coway allows one request a minute, so a button pressed on the purifier can take a minute or more to show |
+| ❌ Firmware updates | Home Assistant shows the version but can't install updates |
+
+Controls differ between models. See [Supported models](#supported-models).
+Version 2.0 was tested on a real Airmega 400S. The other models follow Coway's
+documentation, so please [open an issue](https://github.com/Antonio112009/ha-coway/issues)
+if something is off on yours.
+
 > [!NOTE]
 > This is an unofficial community integration. It is not affiliated with or endorsed by Coway Co., Ltd. Coway, IoCare+ and Airmega are trademarks of their respective owner.
 
@@ -45,11 +83,7 @@ This integration adds your Coway purifiers as Home Assistant devices, with suppo
     </td>
   </tr>
   <tr>
-    <td align="center" valign="top" width="50%">
-      <img src="https://raw.githubusercontent.com/Antonio112009/ha-coway/main/docs/images/pm10-history.png" alt="PM10 history graph over 24 hours" width="400"><br>
-      <sub><b>Particulate sensors</b>: PM10 and PM2.5 with long-term statistics, on models that report concentrations</sub>
-    </td>
-    <td align="center" valign="top" width="50%">
+    <td align="center" valign="top" colspan="2">
       <img src="https://raw.githubusercontent.com/Antonio112009/ha-coway/main/docs/images/integration.png" alt="Coway integration page with one account hub and one Airmega 400S purifier" width="400"><br>
       <sub><b>One hub per Coway account</b>: every purifier on the account is added as its own device</sub>
     </td>
@@ -127,12 +161,14 @@ Or manually: go to **Settings** > **Devices & Services** > **Add Integration** a
 Setup signs you in with Coway ID. You never type your Coway password into
 Home Assistant:
 
-1. Home Assistant shows a link and a short code.
-2. Open the link on your phone or in a browser and sign in to Coway.
-3. Check that the page shows the same code, then approve the request.
+1. Home Assistant shows a QR code, a link and a short code.
+2. Scan the QR code with your phone, or open the link, and sign in to Coway.
+3. Check that the page shows the same short code, then approve the request.
 4. Home Assistant continues by itself and adds your purifiers.
 
-The code is valid for a limited time. If it runs out, start the setup again.
+The code is valid for ten minutes, and the window counts them down. If it runs
+out, start the setup again. If Coway says it has expired while there is time
+left, open the link in a private window.
 
 > [!NOTE]
 > A Coway account keeps up to five sign-ins of this integration. A sixth one

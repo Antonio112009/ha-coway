@@ -3,11 +3,12 @@
     "step": {
       "reauth_confirm": {
         "title": "Sign in to Coway again",
-        "description": "Home Assistant is no longer signed in to your Coway account. Select Submit to get a new sign-in code, then approve it with the same Coway account."
+        "description": "Coway needs you to approve Home Assistant once more. Your devices, entities and automations stay as they are.\n\nUse the same Coway account as before.",
+        "submit": "Continue"
+      },
+      "device": {
+        "description": "{center}\n\n## Sign in to Coway\n\nTime left:\n{timer}\n\nCheck that Coway shows this code:\n\n## {code}\n\nScan with your phone:\n\n{qr_code}\n\nor\n\n**[Open the Coway sign-in page]({url})**\n\nThis window continues by itself after you approve.\nThe code is valid for {minutes} minutes. If Coway says it has expired sooner, use a private browser window.\n\n{center_end}"
       }
-    },
-    "progress": {
-      "wait_for_approval": "Open {url} on your phone or in a browser and sign in to Coway.\n\nCheck that the page shows the code **{code}**, then approve the request. Home Assistant continues by itself."
     },
     "abort": {
       "already_configured": "Account is already configured",

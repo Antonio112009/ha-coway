@@ -47,7 +47,7 @@ async def test_config_flow_passes_ha_timezone(
         result = await hass.config_entries.flow.async_init(
             DOMAIN, context={"source": SOURCE_USER}
         )
-        if result["type"] is FlowResultType.SHOW_PROGRESS_DONE:
+        if result["type"] is FlowResultType.EXTERNAL_STEP_DONE:
             result = await hass.config_entries.flow.async_configure(result["flow_id"])
         assert result["type"] is FlowResultType.CREATE_ENTRY
 

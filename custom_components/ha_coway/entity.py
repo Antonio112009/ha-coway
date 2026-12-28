@@ -46,6 +46,7 @@ class CowayEntity(CoordinatorEntity[CowayDataUpdateCoordinator]):
             manufacturer="Coway",
             model=model_name(purifier.device_attr),
             name=purifier.device_attr.name,
+            sw_version=purifier.mcu_version,
         )
 
     @property

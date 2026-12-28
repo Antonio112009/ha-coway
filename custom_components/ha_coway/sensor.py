@@ -68,6 +68,26 @@ PM10_DESCRIPTION = CowaySensorEntityDescription(
     value_fn=lambda p: p.particulate_matter_10,
 )
 
+# The light sensor reports a raw number from 0 to 1023. Coway asks not to turn
+# it into lux or show a unit, so there is no illuminance device class. The key
+# is the one version 1 used, which keeps existing entity IDs.
+LIGHT_LEVEL_DESCRIPTION = CowaySensorEntityDescription(
+    key="lux",
+    translation_key="light_level",
+    state_class=SensorStateClass.MEASUREMENT,
+    value_fn=lambda p: p.light_sensor,
+)
+
+# On the 250S the reading falls as the room gets brighter.
+LIGHT_LEVEL_INVERTED_DESCRIPTION = CowaySensorEntityDescription(
+    key="lux",
+    translation_key="light_level",
+    state_class=SensorStateClass.MEASUREMENT,
+    value_fn=lambda p: (
+        max(1022 - p.light_sensor, 0) if p.light_sensor is not None else None
+    ),
+)
+
 PRE_FILTER_DESCRIPTION = CowaySensorEntityDescription(
     key="pre_filter",
     translation_key="pre_filter",
@@ -159,6 +179,13 @@ def _get_sensor_descriptions(
     # the indoor air quality sensor below.
     if not purifier.capabilities.particle_grade_only:
         descriptions.extend((PM2_5_DESCRIPTION, PM10_DESCRIPTION))
+
+    if purifier.capabilities.light_sensor:
+        descriptions.append(
+            LIGHT_LEVEL_INVERTED_DESCRIPTION
+            if purifier.capabilities.inverted_light_sensor
+            else LIGHT_LEVEL_DESCRIPTION
+        )
 
     # Pre-filter / Charcoal filter
     descriptions.append(

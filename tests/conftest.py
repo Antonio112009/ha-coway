@@ -79,6 +79,7 @@ def make_purifier(
     """Create a CowayPurifier with sane defaults and optional field overrides."""
     defaults = dict(
         network_status=True,
+        mcu_version="V1.0.0.1",
         is_on=True,
         auto_mode=False,
         eco_mode=False,
@@ -97,6 +98,7 @@ def make_purifier(
         particulate_matter_2_5=15,
         particulate_matter_10=25,
         carbon_dioxide=450,
+        light_sensor=318,
         pre_filter_change_frequency=2,
         smart_mode_sensitivity=1,
         filters=None,

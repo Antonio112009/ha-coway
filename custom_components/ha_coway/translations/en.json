@@ -70,6 +70,9 @@
       "co2": {
         "name": "CO₂"
       },
+      "light_level": {
+        "name": "Light level"
+      },
       "pre_filter": {
         "name": "Pre-filter"
       },

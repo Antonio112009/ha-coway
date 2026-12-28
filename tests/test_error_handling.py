@@ -271,8 +271,8 @@ async def test_v1_fan_unique_id_is_migrated(hass: HomeAssistant) -> None:
     assert entry.version == 3
 
 
-async def test_v2_illuminance_sensor_is_removed(hass: HomeAssistant) -> None:
-    """The illuminance sensor goes away with the move to the Coway ID sign-in."""
+async def test_v2_illuminance_sensor_keeps_its_entity_id(hass: HomeAssistant) -> None:
+    """The light sensor of version 1 carries on under the same entity."""
     from pytest_homeassistant.common import MockConfigEntry
 
     from .conftest import MOCK_ENTRY_DATA
@@ -300,6 +300,10 @@ async def test_v2_illuminance_sensor_is_removed(hass: HomeAssistant) -> None:
         await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
 
-    assert ent_reg.async_get(lux.entity_id) is None
+    assert ent_reg.async_get(lux.entity_id) is not None
+    state = hass.states.get(lux.entity_id)
+    assert state is not None
+    assert state.state == "318"
+    assert "unit_of_measurement" not in state.attributes
     assert ent_reg.async_get(kept.entity_id) is not None
     assert entry.version == 3

@@ -85,6 +85,15 @@ def test_pre_filter_frequency_excluded_for_uk_eu() -> None:
     assert "pre_filter_frequency" not in keys
 
 
+def test_pre_filter_frequency_excluded_for_450s() -> None:
+    """The 450S does not let the wash interval be set."""
+    purifier = make_purifier(
+        model=None, model_code="AP-2524C", pre_filter_change_frequency=2
+    )
+    keys = [d.key for d in _get_select_descriptions(purifier)]
+    assert "pre_filter_frequency" not in keys
+
+
 async def test_pre_filter_frequency_not_created_when_none(
     hass: HomeAssistant,
 ) -> None:

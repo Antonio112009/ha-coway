@@ -71,10 +71,12 @@ approve on your phone or in a browser. Version 2.0 uses it.
   continues with your existing devices, entity IDs and automations.
 - **Your password is no longer stored.** The saved username and password are
   removed from Home Assistant when you sign in.
-- **Some values are gone.** Coway does not provide the purifier's firmware
-  version, the light sensor reading, a VOC level or an air quality index to
-  integrations, so the **Illuminance**, **VOC** and **Air quality index**
-  sensors and the firmware version on the device page are removed.
+- **Illuminance is now Light level.** Coway reports a relative number from 0 to
+  1023, not lux, so the sensor no longer has a unit. It keeps its entity ID.
+  Home Assistant may ask you once to confirm the unit change in its statistics.
+  The 300S and Mighty S have no light reading.
+- **Some values are gone.** The **VOC** and **Air quality index** sensors are
+  removed.
 - **No PM numbers on some models.** On the Airmega 400S, 300S, Mighty S and
   C-Mighty the **PM2.5** and **PM10** sensors are removed, because those
   numbers were never real concentrations. Use **Indoor air quality** in
@@ -159,7 +161,7 @@ Each purifier is exposed as a device in Home Assistant. The exact entity set dep
 | `Fan` | The purifier itself, named after the device, with power, speed control, and preset modes |
 | `Select` | `Off timer`, `Smart mode sensitivity`, `Pre-filter wash frequency`, `Light mode` |
 | `Switch` | `Light`, `Button lock` |
-| `Sensor` | `Indoor air quality`, `PM2.5`, `PM10`, `CO2`, filter-life sensors, `Timer remaining` |
+| `Sensor` | `Indoor air quality`, `PM2.5`, `PM10`, `CO2`, `Light level`, filter-life sensors, `Timer remaining` |
 | `Binary sensor` | `Network` |
 
 ### Supported models
@@ -178,7 +180,7 @@ The integration detects the model family and only creates the controls that mode
 | Other models (default behavior) | `Auto`, `Night`, `Auto (Eco)`¹ | `Light` switch | — | `Pre-filter`, `MAX2 filter` |
 
 ¹ `Auto (Eco)` is listed only while the purifier runs in eco. It enters eco by itself in auto mode, so the mode cannot be chosen.<br>
-² UK/EU variants of the AP-1512HHS also have no `Pre-filter wash frequency` select.
+² UK/EU variants of the AP-1512HHS also have no `Pre-filter wash frequency` select. Neither does the 450S.
 
 `PM2.5` and `PM10` are not created for the Airmega 400S (AP-2015E), 300S (AP-1515G), Mighty S (AP-1512HHS, AP-1519P) and C-Mighty. Their particle sensor reports relative values, not µg/m³, so Coway asks integrations to show only the grade the purifier calculates. That grade is the `Indoor air quality` sensor, and it matches the indicator light on the purifier.
 

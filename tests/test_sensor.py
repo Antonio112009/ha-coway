@@ -59,10 +59,31 @@ def test_standard_model_uses_pre_and_max2_filters() -> None:
     assert "charcoal_filter" not in translation_keys
 
 
-def test_no_illuminance_sensor() -> None:
-    """The illuminance reading is not available with the Coway ID sign-in."""
-    descs = _get_sensor_descriptions(make_purifier())
-    assert "lux" not in [d.key for d in descs]
+@pytest.mark.parametrize(
+    ("model_code", "reading", "expected"),
+    [
+        ("AP-2015E", 300, 300),
+        ("AP-1720G", 300, 722),
+        ("AP-1720G", 1023, 0),
+        ("AP-1720G", None, None),
+    ],
+)
+def test_light_level(
+    model_code: str, reading: int | None, expected: int | None
+) -> None:
+    """The raw reading is shown; the 250S counts the other way round."""
+    purifier = make_purifier(model=None, model_code=model_code, light_sensor=reading)
+    (desc,) = [d for d in _get_sensor_descriptions(purifier) if d.key == "lux"]
+    assert desc.value_fn(purifier) == expected
+    assert desc.native_unit_of_measurement is None
+    assert desc.device_class is None
+
+
+@pytest.mark.parametrize("model_code", ["AP-1515G", "AP-1512HHS"])
+def test_no_light_level_without_a_sensor(model_code: str) -> None:
+    """The 300S and Mighty S have no light reading."""
+    purifier = make_purifier(model=None, model_code=model_code)
+    assert "lux" not in [d.key for d in _get_sensor_descriptions(purifier)]
 
 
 def test_common_descriptions_always_present() -> None:

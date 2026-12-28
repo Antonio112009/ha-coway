@@ -126,8 +126,8 @@ def _get_select_descriptions(
             )
         )
 
-    # Pre-filter frequency: exclude AP-1512HHS UK/EU models
-    if code not in AP_1512HHS_UK_EU_CODES:
+    # Pre-filter frequency: exclude AP-1512HHS UK/EU models and the 450S
+    if code not in AP_1512HHS_UK_EU_CODES and purifier.capabilities.prefilter_cycle:
         descriptions.append(PRE_FILTER_FREQUENCY_DESCRIPTION)
 
     return descriptions

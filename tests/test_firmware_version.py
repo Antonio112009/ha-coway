@@ -41,7 +41,7 @@ async def test_firmware_version_follows_updates(hass: HomeAssistant) -> None:
     assert sw_version() == "1.1.0"
 
 
-async def test_firmware_version_filled_in_after_failed_first_scrape(
+async def test_firmware_version_filled_in_after_failed_first_read(
     hass: HomeAssistant,
 ) -> None:
     """A version missing at setup appears once a poll reports it."""

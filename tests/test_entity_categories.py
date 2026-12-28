@@ -33,9 +33,7 @@ async def test_entity_category(
     hass: HomeAssistant, entity_id: str, category: EntityCategory | None
 ) -> None:
     """Config and diagnostic entities carry the matching category."""
-    purifier = make_purifier(
-        model="Airmega 250S", model_code="250S", product_name="AIRMEGA 250S"
-    )
+    purifier = make_purifier(model="Airmega 250S", model_code="250S")
     await setup_coway_integration(hass, make_purifier_data(purifier))
 
     entry = er.async_get(hass).async_get(entity_id)

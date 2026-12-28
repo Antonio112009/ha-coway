@@ -48,7 +48,6 @@ async def test_preset_modes_250s_without_auto_eco(hass: HomeAssistant) -> None:
         make_purifier(
             model="Airmega 250S",
             model_code="250S",
-            product_name="Airmega 250S",
             fan_speed=2,
         )
     )
@@ -66,7 +65,6 @@ async def test_preset_modes_250s_with_auto_eco(hass: HomeAssistant) -> None:
         make_purifier(
             model="Airmega 250S",
             model_code="250S",
-            product_name="Airmega 250S",
             fan_speed=9,
         )
     )
@@ -83,7 +81,6 @@ async def test_preset_modes_default_without_eco(hass: HomeAssistant) -> None:
         make_purifier(
             model="Airmega 400S",
             model_code="400S",
-            product_name="Airmega 400S",
             eco_mode=False,
         )
     )
@@ -100,7 +97,6 @@ async def test_preset_modes_default_with_eco(hass: HomeAssistant) -> None:
         make_purifier(
             model="Airmega 400S",
             model_code="400S",
-            product_name="Airmega 400S",
             eco_mode=True,
         )
     )
@@ -138,7 +134,6 @@ async def test_preset_mode_250s_auto_eco(hass: HomeAssistant) -> None:
         make_purifier(
             model="Airmega 250S",
             model_code="250S",
-            product_name="Airmega 250S",
             fan_speed=9,
         )
     )
@@ -154,7 +149,6 @@ async def test_preset_mode_default_auto_eco(hass: HomeAssistant) -> None:
         make_purifier(
             model="Airmega 400S",
             model_code="400S",
-            product_name="Airmega 400S",
             eco_mode=True,
         )
     )
@@ -215,7 +209,6 @@ async def test_percentage_zero_in_auto_eco(hass: HomeAssistant) -> None:
         make_purifier(
             model="Airmega 400S",
             model_code="400S",
-            product_name="Airmega 400S",
             eco_mode=True,
             fan_speed=0,
         )
@@ -236,7 +229,6 @@ async def test_250s_hidden_speeds_show_zero_percent(
         make_purifier(
             model="Airmega 250S",
             model_code="250S",
-            product_name="Airmega 250S",
             fan_speed=hidden_speed,
         )
     )
@@ -380,13 +372,12 @@ async def test_set_preset_eco_calls_api(hass: HomeAssistant) -> None:
     mock_client.devices.for_state.return_value.set_mode.assert_awaited_once_with("eco")
 
 
-async def test_set_preset_auto_eco_calls_eco_api(hass: HomeAssistant) -> None:
-    """Setting preset 'auto_eco' calls set_mode("eco") (same API as eco)."""
+async def test_set_preset_auto_eco_sends_auto(hass: HomeAssistant) -> None:
+    """The purifier enters eco from auto mode, so 'auto_eco' sends auto."""
     data = make_purifier_data(
         make_purifier(
             model="Airmega 400S",
             model_code="400S",
-            product_name="Airmega 400S",
             is_on=True,
             eco_mode=True,  # so auto_eco appears in preset_modes
         )
@@ -400,7 +391,28 @@ async def test_set_preset_auto_eco_calls_eco_api(hass: HomeAssistant) -> None:
         blocking=True,
     )
 
-    mock_client.devices.for_state.return_value.set_mode.assert_awaited_once_with("eco")
+    mock_client.devices.for_state.return_value.set_mode.assert_awaited_once_with("auto")
+
+
+@pytest.mark.parametrize(
+    ("state", "preset", "percentage"),
+    [
+        ({"night_mode": True, "fan_speed": 0}, "night", 0),
+        ({"rapid_mode": True, "fan_speed": 5}, "rapid", 0),
+        ({"eco_mode": True, "fan_speed": 1}, "eco", 33),
+    ],
+)
+async def test_450s_modes(
+    hass: HomeAssistant, state: dict, preset: str, percentage: int
+) -> None:
+    """The 450S offers Turbo and a selectable eco."""
+    data = make_purifier_data(make_purifier(model=None, model_code="AP-2524C", **state))
+    await setup_coway_integration(hass, data)
+
+    attributes = hass.states.get(ENTITY_ID).attributes
+    assert attributes["preset_modes"] == ["auto", "night", "rapid", "eco"]
+    assert attributes["preset_mode"] == preset
+    assert attributes["percentage"] == percentage
 
 
 async def test_set_preset_night_calls_api(hass: HomeAssistant) -> None:
@@ -409,7 +421,6 @@ async def test_set_preset_night_calls_api(hass: HomeAssistant) -> None:
         make_purifier(
             model="Airmega 400S",
             model_code="400S",
-            product_name="Airmega 400S",
             is_on=True,
         )
     )
@@ -433,7 +444,6 @@ async def test_set_preset_rapid_calls_api(hass: HomeAssistant) -> None:
         make_purifier(
             model="Airmega 250S",
             model_code="250S",
-            product_name="Airmega 250S",
             is_on=True,
         )
     )
@@ -577,7 +587,7 @@ async def test_set_percentage_while_off_powers_on_first(hass: HomeAssistant) -> 
 
 async def test_set_preset_while_off_powers_on_first(hass: HomeAssistant) -> None:
     """Setting a preset on a purifier that is off turns it on first."""
-    data = make_purifier_data(make_purifier(is_on=False))
+    data = make_purifier_data(make_purifier(model_code="AP-1512HHS", is_on=False))
     entry, mock_client = await setup_coway_integration(hass, data)
 
     await hass.services.async_call(

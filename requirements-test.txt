@@ -1,5 +1,5 @@
 pycoway==5.0.0
-pytest-homeassistant==2026.12.2
+pytest-homeassistant==2026.12.3
 pytest-timeout==2.4.0
 # Version 10 breaks the test plugin. Match the pin of Home Assistant 2026.12.
 habluetooth==7.2.1

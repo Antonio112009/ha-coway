@@ -118,7 +118,7 @@ approve on your phone or in a browser. Version 2.0 uses it.
 - **Polling is at least 60 seconds.** A shorter interval you set earlier is
   raised to 60.
 
-Home Assistant installs [pycoway 5.0.0](https://pypi.org/project/pycoway/5.0.0/)
+Home Assistant installs [pycoway 5.0.1](https://pypi.org/project/pycoway/5.0.1/)
 automatically when you update the integration and restart.
 
 ## Requirements
